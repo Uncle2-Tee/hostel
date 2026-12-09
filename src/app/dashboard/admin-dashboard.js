@@ -278,8 +278,8 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                 <label>First name<input name="firstName" defaultValue={studentEditor.firstName} maxLength={80} autoFocus required placeholder="e.g. Ama" /></label>
                 <label>Last name<input name="lastName" defaultValue={studentEditor.lastName} maxLength={80} required placeholder="e.g. Mensah" /></label>
                 <label>Email<input name="email" type="email" defaultValue={studentEditor.email} maxLength={254} required placeholder="e.g. ama.mensah@example.com" /></label>
-                <label>Student number<input name="studentNumber" defaultValue={studentEditor.studentNumber} maxLength={80} required placeholder="e.g. UCC2024/00123" /></label>
-                <label>Phone<input name="phone" type="tel" defaultValue={studentEditor.phone} maxLength={40} placeholder="e.g. +233 24 123 4567" /></label>
+                <label>Student number<input name="studentNumber" defaultValue={studentEditor.studentNumber} maxLength={80} required placeholder="e.g. Dxxxxxxxxx" /></label>
+                <label>Phone<input name="phone" type="tel" defaultValue={studentEditor.phone} maxLength={40} placeholder="e.g. 024 123 4567" /></label>
                 <label>Institution<input name="institution" defaultValue={studentEditor.institution} maxLength={160} placeholder="e.g. University of Cape Coast" /></label>
                 <label>Programme<input name="programme" defaultValue={studentEditor.programme} maxLength={160} placeholder="e.g. Computer Science" /></label>
                 <label>Academic level<input name="academicLevel" defaultValue={studentEditor.academicLevel} maxLength={80} placeholder="e.g. Level 300" /></label>

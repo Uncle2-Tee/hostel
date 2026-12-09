@@ -160,25 +160,14 @@ img { display: block; max-width: 100%; }
 .reviews-content > h1 { font-size: clamp(32px, 4vw, 46px); }
 .how-it-works-title { font-size: clamp(32px, 4vw, 46px) !important; }
 
-.room-card-dropdown { border-top: 1px solid var(--line); }
-.room-card-dropdown summary { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; color: var(--navy); font-size: 13px; font-weight: 750; cursor: pointer; list-style: none; }
-.room-card-dropdown summary::-webkit-details-marker { display: none; }
-.room-card-dropdown summary::after { content: "+"; color: var(--emerald); font-size: 18px; line-height: 1; }
-.room-card-dropdown[open] > summary::after { content: "-"; }
-.room-card-dropdown summary:focus-visible { outline: 2px solid var(--emerald); outline-offset: 3px; border-radius: 3px; }
-.room-result { position: relative; overflow: visible; }
-.room-result-image { overflow: hidden; border-radius: 11px 11px 0 0; }
-.room-card-dropdown { position: relative; }
-.room-card-dropdown[open] { z-index: 5; }
-.room-card-dropdown-content { position: absolute; top: calc(100% + 1px); left: -17px; right: -17px; z-index: 5; padding: 8px 16px 16px; border: 1px solid var(--line); border-radius: 0 0 12px 12px; background: white; box-shadow: 0 12px 20px rgba(23, 32, 51, .12); }
 .room-title-row { display: flex; align-items: baseline; gap: 8px; margin: 7px 0 5px; }
 .room-title-row h2 { margin: 0; }
 .room-card-price { color: var(--navy); font-size: 14px; white-space: nowrap; }
 .room-availability { margin: 0 0 10px; color: #697386; font-size: 11px; }
 .room-result-body h2 { font-size: 18px; }
-.room-card-dropdown summary { font-size: 12px; }
 .room-result .reserve-button, .room-result .pay-button { font-size: 12px; }
 
+.admin-dashboard .admin-sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .admin-sidebar .sidebar-nav button { width: 100%; height: 42px; padding: 0 12px; border: 0; border-radius: 7px; display: flex; align-items: center; gap: 10px; color: #aeb9c8; background: transparent; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .admin-sidebar .sidebar-nav button.active, .admin-sidebar .sidebar-nav button:hover { color: white; background: rgba(255,255,255,.08); }
 .admin-sidebar .sidebar-nav button:focus-visible { outline: 2px solid #9ed7c5; outline-offset: 2px; }
@@ -257,7 +246,7 @@ img { display: block; max-width: 100%; }
 
 @media (max-width: 620px) {
   .dashboard-page.admin-dashboard { display: block; }
-  .admin-dashboard .admin-sidebar { display: block; padding: 10px 12px; }
+  .admin-dashboard .admin-sidebar { position: static; display: block; height: auto; overflow-y: visible; padding: 10px 12px; }
   .admin-sidebar .brand { display: none; }
   .admin-dashboard .sidebar-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .admin-dashboard .admin-sidebar .sidebar-nav button { width: 100%; min-width: 0; height: auto; min-height: 48px; flex: none; flex-direction: column; gap: 4px; padding: 6px 2px; font-size: 10px; text-align: center; }

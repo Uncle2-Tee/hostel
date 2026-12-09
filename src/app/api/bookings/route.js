@@ -39,17 +39,15 @@ export async function POST(request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Choose a room and accommodation period." }, { status: 400 });
+    return NextResponse.json({ error: "Enter valid reservation details." }, { status: 400 });
   }
 
   const bedSpaceId = body.bedSpaceId;
-  const accommodationPeriodId = body.accommodationPeriodId;
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
   const studentNumber = typeof body.studentNumber === "string" ? body.studentNumber.trim() : "";
   const idempotencyKey = request.headers.get("idempotency-key");
   if (
     !isValidId(bedSpaceId) ||
-    !isValidId(accommodationPeriodId) ||
     phone.length < 7 ||
     phone.length > 40 ||
     !/^[+0-9(). -]+$/.test(phone) ||
@@ -81,9 +79,6 @@ export async function POST(request) {
         `;
         await transaction.$queryRaw`
           SELECT "id" FROM "BedSpace" WHERE "id" = ${bedSpaceId} FOR UPDATE
-        `;
-        await transaction.$queryRaw`
-          SELECT "id" FROM "AccommodationPeriod" WHERE "id" = ${accommodationPeriodId} FOR UPDATE
         `;
 
         const duplicate = await transaction.booking.findUnique({
@@ -155,10 +150,28 @@ export async function POST(request) {
           );
         }
 
+        const currentPeriod = await transaction.accommodationPeriod.findFirst({
+          where: {
+            status: "ACTIVE",
+            startsAt: { lte: now },
+            endsAt: { gt: now },
+          },
+          orderBy: { startsAt: "desc" },
+          select: { id: true },
+        });
+        if (!currentPeriod) {
+          throw Object.assign(new Error("No accommodation period is currently available."), {
+            reservationStatus: 400,
+          });
+        }
+        await transaction.$queryRaw`
+          SELECT "id" FROM "AccommodationPeriod" WHERE "id" = ${currentPeriod.id} FOR UPDATE
+        `;
         const period = await transaction.accommodationPeriod.findFirst({
           where: {
-            id: accommodationPeriodId,
+            id: currentPeriod.id,
             status: "ACTIVE",
+            startsAt: { lte: now },
             endsAt: { gt: now },
           },
           select: { id: true },
@@ -172,7 +185,7 @@ export async function POST(request) {
         const studentBooking = await transaction.booking.findFirst({
           where: {
             studentId: user.id,
-            accommodationPeriodId,
+            accommodationPeriodId: period.id,
             OR: [
               { status: "CONFIRMED" },
               { status: "RESERVED", expiresAt: { gt: now } },
@@ -207,7 +220,7 @@ export async function POST(request) {
             organizationId: bedSpace.room.floor.block.hostel.organizationId,
             studentId: user.id,
             bedSpaceId,
-            accommodationPeriodId,
+            accommodationPeriodId: period.id,
             status: "RESERVED",
             amountMinor: refreshedBed.pricePaisa,
             currency: "GHS",

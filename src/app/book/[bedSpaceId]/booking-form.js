@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,40 +11,14 @@ export default function BookingForm({ bedSpaceId }) {
   const router = useRouter();
   const room = rooms.find((item) => item.id === bedSpaceId);
   const hostel = hostels.find((item) => item.id === room?.hostelId);
-  const [periods, setPeriods] = useState([]);
-  const [periodId, setPeriodId] = useState("");
-  const [loadingPeriods, setLoadingPeriods] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [booking, setBooking] = useState(null);
   const idempotencyKey = useRef(null);
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/accommodation-periods")
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not load booking periods.");
-        if (active) {
-          setPeriods(result.periods);
-          setPeriodId(result.periods[0]?.id ?? "");
-        }
-      })
-      .catch((error) => {
-        if (active) setMessage(error.message);
-      })
-      .finally(() => {
-        if (active) setLoadingPeriods(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   async function submitReservation(event) {
     event.preventDefault();
-    if (!room || !periodId || submitting) return;
+    if (!room || submitting) return;
 
     setSubmitting(true);
     setMessage("");
@@ -60,7 +34,6 @@ export default function BookingForm({ bedSpaceId }) {
         },
         body: JSON.stringify({
           bedSpaceId: room.id,
-          accommodationPeriodId: periodId,
           phone: form.get("phone"),
           studentNumber: form.get("studentNumber"),
         }),
@@ -120,21 +93,6 @@ export default function BookingForm({ bedSpaceId }) {
                 <span className="section-kicker">Reserve your space</span>
                 <h2>Confirm reservation</h2>
                 <p>Your room will be held for 48 hours. You can arrange payment later.</p>
-                <label htmlFor="accommodation-period">Accommodation period</label>
-                <select
-                  id="accommodation-period"
-                  value={periodId}
-                  onChange={(event) => setPeriodId(event.target.value)}
-                  disabled={loadingPeriods || periods.length === 0}
-                  required
-                >
-                  <option value="">
-                    {loadingPeriods ? "Loading periods…" : "No booking periods available"}
-                  </option>
-                  {periods.map((period) => (
-                    <option key={period.id} value={period.id}>{period.name}</option>
-                  ))}
-                </select>
                 <label htmlFor="phone">Phone number</label>
                 <input
                   id="phone"
@@ -143,7 +101,7 @@ export default function BookingForm({ bedSpaceId }) {
                   autoComplete="tel"
                   maxLength={40}
                   required
-                  placeholder="e.g. +233 24 123 4567"
+                  placeholder="e.g. 024 123 4567"
                 />
                 <label htmlFor="student-number">Student index number</label>
                 <input
@@ -151,10 +109,10 @@ export default function BookingForm({ bedSpaceId }) {
                   name="studentNumber"
                   maxLength={80}
                   required
-                  placeholder="e.g. UCC2024/00123"
+                  placeholder="e.g. Dxxxxxxxxx"
                 />
                 {message && <p className="booking-message" role="alert">{message}</p>}
-                <button className="btn btn-primary" type="submit" disabled={!periodId || submitting || loadingPeriods}>
+                <button className="btn btn-primary" type="submit" disabled={submitting}>
                   {submitting ? "Reserving…" : "Confirm reservation"}
                 </button>
                 <p className="booking-note">You’ll need to sign in and provide your phone number and student index number to reserve.</p>

@@ -87,7 +87,7 @@ const roomSeed = [
     bed: "C",
     capacity: 1,
     type: "Deluxe",
-    status: "AVAILABLE",
+    status: "RESERVED",
     price: 190000,
     image: "https://images.unsplash.com/photo-1560185007-c5ca9d2c014d?auto=format&fit=crop&w=1200&q=85",
   },

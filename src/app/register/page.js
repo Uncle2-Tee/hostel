@@ -43,7 +43,7 @@ export default function RegisterPage() {
           <span className="section-kicker">Student registration</span>
           <h1 className="register-title">Create your account</h1>
           <label>Full name<input name="fullName" autoComplete="name" maxLength={161} required placeholder="e.g. Ama K. Mensah" /></label>
-          <label>Student ID<input name="studentNumber" maxLength={80} required placeholder="e.g. UCC2024/00123" /></label>
+          <label>Student ID<input name="studentNumber" maxLength={80} required placeholder="e.g. Dxxxxxxxxx" /></label>
           <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="e.g. ama.mensah@example.com" /></label>
           <label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required placeholder="At least 8 characters" /></label>
           <p className="registration-note">Your student ID is collected for accommodation records and is not institution-verified yet.</p>

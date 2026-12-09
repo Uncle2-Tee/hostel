@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import AdminDashboard from "./admin-dashboard";
 import { getAdminContext } from "@/lib/admin";
 import { getAdminDashboardData } from "@/lib/admin-dashboard";
-import SiteFooter from "@/components/site-footer";
 
 export const metadata = { title: "Administrator Dashboard" };
 
@@ -66,11 +65,8 @@ async function DashboardContent() {
 
 export default function DashboardPage() {
   return (
-    <>
-      <Suspense fallback={<DashboardLoading />}>
-        <DashboardContent />
-      </Suspense>
-      <SiteFooter />
-    </>
+    <Suspense fallback={<DashboardLoading />}>
+      <DashboardContent />
+    </Suspense>
   );
 }

@@ -125,21 +125,16 @@ export default function RoomsPage() {
                     <p className="room-availability">
                       {availableSpaces} of {capacity} {capacity === 1 ? "spot" : "spots"} available
                     </p>
-                    <details className="room-card-dropdown">
-                      <summary>View details</summary>
-                      <div className="room-card-dropdown-content">
-                        {availableSpaces > 0 && room.bedSpaceId ? (
-                          <div className="room-actions">
-                            <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>
-                            <Link href={`/payment/${room.bedSpaceId}`} className="pay-button">Pay</Link>
-                          </div>
-                        ) : (
-                          <button type="button" className="reserve-button room-unavailable" disabled>
-                            {statusLabel}
-                          </button>
-                        )}
+                    {availableSpaces > 0 && room.bedSpaceId ? (
+                      <div className="room-actions">
+                        <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>
+                        <Link href={`/payment/${room.bedSpaceId}`} className="pay-button">Pay</Link>
                       </div>
-                    </details>
+                    ) : (
+                      <button type="button" className="reserve-button room-unavailable" disabled>
+                        {statusLabel}
+                      </button>
+                    )}
                   </div>
                 </article>
               );
