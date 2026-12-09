@@ -1,0 +1,313 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum OrganizationStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum BookingStatus {
+  PENDING
+  RESERVED
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  TRANSFERRED
+}
+
+enum AllocationStatus {
+  ACTIVE
+  VACATED
+  TRANSFERRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  FAILED
+  REFUNDED
+  OVERDUE
+}
+
+enum BedStatus {
+  AVAILABLE
+  RESERVED
+  PAID
+  MAINTENANCE
+  BLOCKED
+}
+
+enum MaintenanceStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model User {
+  id           String               @id @default(cuid())
+  email        String               @unique
+  username     String?              @unique
+  passwordHash String
+  firstName    String
+  middleName   String?
+  lastName     String
+  phone        String?
+  status       AccountStatus        @default(ACTIVE)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  memberships  OrganizationMember[]
+  sessions     AuthSession[]
+  student      StudentProfile?
+  bookings     Booking[]
+  auditLogs    AuditLog[]
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model Organization {
+  id        String               @id @default(cuid())
+  name      String
+  code      String               @unique
+  status    OrganizationStatus   @default(PENDING)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  members   OrganizationMember[]
+  hostels   Hostel[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  role           String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+}
+
+model Hostel {
+  id             String         @id @default(cuid())
+  organizationId String
+  name           String
+  code           String
+  address        String
+  city           String
+  latitude       Decimal?
+  longitude      Decimal?
+  description    String?
+  status         String         @default("ACTIVE")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  blocks         Block[]
+  roomCategories RoomCategory[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model Block {
+  id       String  @id @default(cuid())
+  hostelId String
+  name     String
+  hostel   Hostel  @relation(fields: [hostelId], references: [id])
+  floors   Floor[]
+
+  @@index([hostelId])
+}
+
+model Floor {
+  id      String @id @default(cuid())
+  blockId String
+  number  Int
+  block   Block  @relation(fields: [blockId], references: [id])
+  rooms   Room[]
+
+  @@unique([blockId, number])
+}
+
+model RoomCategory {
+  id       String @id @default(cuid())
+  hostelId String
+  name     String
+  hostel   Hostel @relation(fields: [hostelId], references: [id])
+  rooms    Room[]
+
+  @@unique([hostelId, name])
+}
+
+model Room {
+  id                String       @id @default(cuid())
+  floorId           String
+  categoryId        String
+  number            String
+  description       String?
+  capacity          Int
+  operationalStatus String       @default("ACTIVE")
+  floor             Floor        @relation(fields: [floorId], references: [id])
+  category          RoomCategory @relation(fields: [categoryId], references: [id])
+  bedSpaces         BedSpace[]
+  images            RoomImage[]
+
+  @@unique([floorId, number])
+  @@index([floorId])
+  @@index([categoryId])
+}
+
+model RoomImage {
+  id       String @id @default(cuid())
+  roomId   String
+  url      String
+  position Int    @default(0)
+  room     Room   @relation(fields: [roomId], references: [id])
+
+  @@index([roomId])
+}
+
+model BedSpace {
+  id          String       @id @default(cuid())
+  roomId      String
+  code        String
+  status      BedStatus    @default(AVAILABLE)
+  pricePaisa  Int
+  room        Room         @relation(fields: [roomId], references: [id])
+  bookings    Booking[]
+  allocations Allocation[]
+
+  @@unique([roomId, code])
+  @@index([roomId, status])
+}
+
+model StudentProfile {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  studentNumber String  @unique
+  institution   String?
+  programme     String?
+  academicLevel String?
+  user          User    @relation(fields: [userId], references: [id])
+}
+
+model AccommodationPeriod {
+  id       String    @id @default(cuid())
+  name     String
+  startsAt DateTime
+  endsAt   DateTime
+  status   String    @default("ACTIVE")
+  bookings Booking[]
+
+  @@index([startsAt, endsAt])
+}
+
+model Booking {
+  id                    String              @id @default(cuid())
+  reference             String              @unique
+  organizationId        String
+  studentId             String
+  bedSpaceId            String
+  accommodationPeriodId String
+  status                BookingStatus       @default(PENDING)
+  amountMinor           Int
+  currency              String              @default("GHS")
+  expiresAt             DateTime?
+  idempotencyKey        String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  student               User                @relation(fields: [studentId], references: [id])
+  bedSpace              BedSpace            @relation(fields: [bedSpaceId], references: [id])
+  period                AccommodationPeriod @relation(fields: [accommodationPeriodId], references: [id])
+  payments              Payment[]
+  allocation            Allocation?
+
+  @@unique([studentId, idempotencyKey])
+  @@index([organizationId])
+  @@index([studentId])
+  @@index([bedSpaceId, status])
+  @@index([expiresAt])
+}
+
+model Allocation {
+  id          String           @id @default(cuid())
+  bookingId   String           @unique
+  bedSpaceId  String
+  status      AllocationStatus @default(ACTIVE)
+  allocatedAt DateTime         @default(now())
+  booking     Booking          @relation(fields: [bookingId], references: [id])
+  bedSpace    BedSpace         @relation(fields: [bedSpaceId], references: [id])
+
+  @@index([bedSpaceId, status])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  bookingId         String
+  reference         String        @unique
+  providerReference String?
+  amountMinor       Int
+  currency          String
+  status            PaymentStatus @default(PENDING)
+  verifiedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  booking           Booking       @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId, status])
+}
+
+model MaintenanceRequest {
+  id          String            @id @default(cuid())
+  roomId      String
+  title       String
+  description String
+  status      MaintenanceStatus @default(SUBMITTED)
+  priority    String            @default("MEDIUM")
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([roomId, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+}

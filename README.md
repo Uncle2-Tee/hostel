@@ -38,20 +38,9 @@ Student accounts and reservations require the database. Reservations are held fo
 
 ## Administrator access
 
-The `/dashboard` route is protected by an approved organization membership with the exact role `ADMIN`. Public registration never grants administrator access. After registering the trusted admin account and running the database seed, an operator can grant the role with PostgreSQL:
+The `/dashboard` route is protected by an approved organization membership with the exact role `ADMIN`. Public registration never grants administrator access. Configure the server-side `ADMIN_USERNAME` and `ADMIN_PASSWORD` values in `.env`; a successful sign-in with those credentials provisions the administrator in the first approved organization. Keep these values private and do not expose them through `NEXT_PUBLIC_*` variables.
 
-```sql
-INSERT INTO "OrganizationMember" ("id", "organizationId", "userId", "role")
-SELECT 'admin-' || u."id", o."id", u."id", 'ADMIN'
-FROM "User" u
-CROSS JOIN "Organization" o
-WHERE u."email" = 'admin@example.com'
-  AND o."code" = 'GOLDEN-HEIGHTS'
-ON CONFLICT ("organizationId", "userId")
-DO UPDATE SET "role" = 'ADMIN';
-```
-
-Replace the email with the trusted account. The dashboard can filter booking, student, and payment statistics by accommodation period; manage rooms and bed spaces; add/edit students, reset passwords, change account status, and inspect booking history; and create, confirm, cancel, or reassign reservations. Period changes and booking changes are checked against active reservations and recorded payments. Admin actions are recorded in the audit log. Payment records are report-only until payment processing is integrated.
+The dashboard can filter booking, student, and payment statistics by accommodation period; manage rooms and bed spaces; add/edit students, reset passwords, change account status, and inspect booking history; and create, confirm, cancel, or reassign reservations. Period changes and booking changes are checked against active reservations and recorded payments. Admin actions are recorded in the audit log. Payment records are report-only until payment processing is integrated.
 
 ## Validation
 
