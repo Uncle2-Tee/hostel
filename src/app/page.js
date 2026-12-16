@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
+import AvailableRoomCount from "@/components/available-room-count";
 import {
   ArrowRight,
   MapPin,
@@ -58,7 +59,7 @@ export default function Home() {
               <span className="live-dot" />
               <span>Live availability</span>
             </div>
-            <strong>48 rooms available</strong>
+            <AvailableRoomCount />
             <div className="availability-status">
               <span><i className="status-dot green" />Available</span>
               <span><i className="status-dot yellow" />Reserved</span>
@@ -69,7 +70,7 @@ export default function Home() {
       </section>
 
     </main>
-    <SiteFooter />
+    <SiteFooter className="home-footer" />
     </>
   );
 }

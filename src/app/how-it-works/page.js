@@ -11,14 +11,14 @@ const steps = [
     number: "01",
     title: "Explore rooms",
     description:
-      "Browse room photos, compare facilities and prices, and check each room's current availability.",
+      "Browse room photos and check each room's current availability.",
   },
   {
     icon: CalendarDays,
     number: "02",
     title: "Reserve your space",
     description:
-      "Choose an available room or bed space and submit your reservation details.",
+      "Choose an available room or bed space and submit your reservation details. Unpaid reservations expire after 48 hours (2 days).",
   },
   {
     icon: CheckCircle2,

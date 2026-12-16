@@ -272,9 +272,22 @@ export async function POST(request) {
       }
     }
 
-    console.error("Room reservation failed:", error);
+    const errorCode =
+      typeof error?.code === "string"
+        ? error.code
+        : typeof error?.errorCode === "string"
+          ? error.errorCode
+          : null;
+    console.error("Room reservation failed:", {
+      name: error?.name,
+      code: errorCode,
+    });
+    const diagnostic =
+      process.env.NODE_ENV === "development"
+        ? ` (${errorCode || error?.name || "unknown error"})`
+        : "";
     return NextResponse.json(
-      { error: "Could not create the reservation. Check database setup and try again." },
+      { error: `Could not create the reservation. Check database setup and try again.${diagnostic}` },
       { status: 503 }
     );
   }

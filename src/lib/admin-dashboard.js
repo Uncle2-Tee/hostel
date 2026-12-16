@@ -1,19 +1,14 @@
-import { expireReservations } from "@/lib/reservations";
 import { prisma } from "@/lib/prisma";
+import { compareRoomNumbers } from "@/lib/room-order";
 
-export async function getAdminDashboardData(admin, requestedPeriodId) {
-  await expireReservations();
-  const organizationId = admin.organizationId;
-  const periods = await prisma.accommodationPeriod.findMany({
+async function getPeriods() {
+  return prisma.accommodationPeriod.findMany({
     select: { id: true, name: true, startsAt: true, endsAt: true, status: true },
     orderBy: { startsAt: "desc" },
   });
-  const selectedPeriod =
-    periods.find((period) => period.id === requestedPeriodId) ??
-    periods.find((period) => period.status === "ACTIVE") ??
-    periods[0] ??
-    null;
-  const periodFilter = selectedPeriod ? { accommodationPeriodId: selectedPeriod.id } : {};
+}
+
+async function getRooms(organizationId, includeDetails = false) {
   const rooms = await prisma.room.findMany({
     where: { floor: { block: { hostel: { organizationId } } } },
     select: {
@@ -26,98 +21,345 @@ export async function getAdminDashboardData(admin, requestedPeriodId) {
         select: { id: true, code: true, status: true, pricePaisa: true },
         orderBy: { code: "asc" },
       },
+      ...(includeDetails
+        ? {
+            description: true,
+            images: {
+              select: { id: true, url: true, position: true },
+              orderBy: { position: "asc" },
+              take: 10,
+            },
+          }
+        : {}),
     },
     orderBy: { number: "asc" },
   });
-  const roomIds = rooms.map((room) => room.id);
-  const [
-    bookings,
-    students,
-    payments,
-    paymentSummary,
-    openPaymentCount,
-    maintenanceRequestsWithRoomIds,
-    openMaintenance,
-    activeBookings,
-    studentCount,
-  ] = await Promise.all([
-    prisma.booking.findMany({
-      where: { organizationId, ...periodFilter },
+
+  return [...rooms].sort((left, right) =>
+    compareRoomNumbers(left.number, right.number)
+  );
+}
+
+async function getRoomCreationOptions(organizationId) {
+  const [floors, categories] = await Promise.all([
+    prisma.floor.findMany({
+      where: { block: { hostel: { organizationId } } },
       select: {
         id: true,
-        reference: true,
-        status: true,
-        amountMinor: true,
-        currency: true,
-        expiresAt: true,
-        createdAt: true,
-        accommodationPeriodId: true,
-        student: { select: { firstName: true, lastName: true, email: true } },
-        bedSpace: {
-          select: { id: true, code: true, room: { select: { number: true } } },
-        },
-        period: { select: { name: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.user.findMany({
-      where: { student: { isNot: null } },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        phone: true,
-        status: true,
-        createdAt: true,
-        student: {
+        number: true,
+        block: {
           select: {
-            studentNumber: true,
-            institution: true,
-            programme: true,
-            academicLevel: true,
-          },
-        },
-        memberships: {
-          where: { organizationId, role: "ADMIN" },
-          select: { id: true },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.payment.findMany({
-      where: { booking: { organizationId, ...periodFilter } },
-      select: {
-        id: true,
-        reference: true,
-        status: true,
-        amountMinor: true,
-        currency: true,
-        createdAt: true,
-        booking: {
-          select: {
-            reference: true,
-            student: { select: { firstName: true, lastName: true } },
-            bedSpace: { select: { room: { select: { number: true } } } },
+            name: true,
+            hostel: { select: { id: true, name: true } },
           },
         },
       },
-      orderBy: { createdAt: "desc" },
-      take: 100,
+      orderBy: [{ block: { hostel: { name: "asc" } } }, { number: "asc" }],
     }),
-    prisma.payment.aggregate({
-      where: { booking: { organizationId, ...periodFilter }, status: "PAID" },
-      _sum: { amountMinor: true },
-      _count: { _all: true },
+    prisma.roomCategory.findMany({
+      where: { hostel: { organizationId } },
+      select: { id: true, name: true, hostelId: true },
+      orderBy: { name: "asc" },
     }),
-    prisma.payment.count({
-      where: {
-        booking: { organizationId, ...periodFilter },
-        status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
+  ]);
+
+  return {
+    floors: floors.map((floor) => ({
+      id: floor.id,
+      number: floor.number,
+      blockName: floor.block.name,
+      hostelId: floor.block.hostel.id,
+      hostelName: floor.block.hostel.name,
+    })),
+    categories,
+  };
+}
+
+function getBookings(organizationId, periodId, take) {
+  return prisma.booking.findMany({
+    where: {
+      organizationId,
+      ...(periodId ? { accommodationPeriodId: periodId } : {}),
+    },
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      amountMinor: true,
+      currency: true,
+      expiresAt: true,
+      createdAt: true,
+      accommodationPeriodId: true,
+      student: { select: { firstName: true, lastName: true, email: true } },
+      bedSpace: {
+        select: { id: true, code: true, room: { select: { number: true } } },
       },
-    }),
-    prisma.maintenanceRequest.findMany({
-      where: { roomId: { in: roomIds } },
+      period: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    ...(take ? { take } : {}),
+  });
+}
+
+async function getStudents(organizationId) {
+  const students = await prisma.user.findMany({
+    where: { student: { isNot: null } },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      phone: true,
+      status: true,
+      createdAt: true,
+      student: {
+        select: {
+          studentNumber: true,
+          institution: true,
+          programme: true,
+          academicLevel: true,
+        },
+      },
+      memberships: {
+        where: { organizationId, role: "ADMIN" },
+        select: { id: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return students.map(({ memberships, ...student }) => ({
+    ...student,
+    isAdmin: memberships.length > 0,
+  }));
+}
+
+async function getResidentStudents(organizationId) {
+  const students = await prisma.user.findMany({
+    where: {
+      student: { isNot: null },
+      bookings: {
+        some: {
+          organizationId,
+          allocation: { is: { status: "ACTIVE" } },
+          payments: { some: { status: "PAID" } },
+        },
+      },
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      phone: true,
+      status: true,
+      student: {
+        select: {
+          studentNumber: true,
+          institution: true,
+          programme: true,
+          academicLevel: true,
+        },
+      },
+      memberships: {
+        where: { organizationId, role: "ADMIN" },
+        select: { id: true },
+      },
+      bookings: {
+        where: {
+          organizationId,
+          allocation: { is: { status: "ACTIVE" } },
+          payments: { some: { status: "PAID" } },
+        },
+        select: {
+          reference: true,
+          amountMinor: true,
+          period: { select: { name: true } },
+          bedSpace: {
+            select: {
+              code: true,
+              room: { select: { number: true } },
+            },
+          },
+          allocation: { select: { allocatedAt: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+    orderBy: { lastName: "asc" },
+  });
+
+  return students.flatMap(({ memberships, bookings, ...student }) => {
+    const currentStay = bookings[0];
+    if (!currentStay) return [];
+    return [{
+      ...student,
+      isAdmin: memberships.length > 0,
+      currentStay,
+    }];
+  });
+}
+
+async function getPayments(organizationId, periodId) {
+  return prisma.payment.findMany({
+    where: {
+      booking: {
+        organizationId,
+        ...(periodId ? { accommodationPeriodId: periodId } : {}),
+      },
+    },
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      amountMinor: true,
+      currency: true,
+      createdAt: true,
+      booking: {
+        select: {
+          reference: true,
+          student: { select: { firstName: true, lastName: true } },
+          bedSpace: { select: { room: { select: { number: true } } } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+}
+
+async function getDashboardCounts(organizationId, periodId) {
+  const periodParameter = periodId ?? null;
+  const [counts] = await prisma.$queryRaw`
+    SELECT
+      (
+        SELECT COUNT(*)::int
+        FROM "Booking" b
+        WHERE b."organizationId" = ${organizationId}
+          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+          AND b."status" IN ('RESERVED', 'CONFIRMED')
+      ) AS "activeBookings",
+      (
+        SELECT COUNT(DISTINCT b."studentId")::int
+        FROM "Booking" b
+        INNER JOIN "StudentProfile" sp ON sp."userId" = b."studentId"
+        WHERE b."organizationId" = ${organizationId}
+          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+      ) AS "studentCount",
+      (
+        SELECT COUNT(*) FILTER (WHERE p."status" = 'PAID')::int
+        FROM "Payment" p
+        INNER JOIN "Booking" b ON b."id" = p."bookingId"
+        WHERE b."organizationId" = ${organizationId}
+          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+      ) AS "paidPaymentCount",
+      (
+        SELECT COALESCE(SUM(p."amountMinor") FILTER (WHERE p."status" = 'PAID'), 0)
+        FROM "Payment" p
+        INNER JOIN "Booking" b ON b."id" = p."bookingId"
+        WHERE b."organizationId" = ${organizationId}
+          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+      ) AS "paidAmountMinor",
+      (
+        SELECT COUNT(*) FILTER (
+          WHERE p."status" IN ('PENDING', 'PARTIALLY_PAID', 'OVERDUE')
+        )::int
+        FROM "Payment" p
+        INNER JOIN "Booking" b ON b."id" = p."bookingId"
+        WHERE b."organizationId" = ${organizationId}
+          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+      ) AS "openPaymentCount",
+      (
+        SELECT COUNT(*)::int
+        FROM "MaintenanceRequest" mr
+        INNER JOIN "Room" r ON r."id" = mr."roomId"
+        INNER JOIN "Floor" f ON f."id" = r."floorId"
+        INNER JOIN "Block" bl ON bl."id" = f."blockId"
+        INNER JOIN "Hostel" h ON h."id" = bl."hostelId"
+        WHERE h."organizationId" = ${organizationId}
+          AND mr."status" NOT IN ('RESOLVED', 'CLOSED')
+      ) AS "openMaintenance"
+  `;
+
+  return counts;
+}
+
+export async function getAdminDashboardData(admin, requestedPeriodId) {
+  const organizationId = admin.organizationId;
+  const [periods, rooms] = await Promise.all([
+    getPeriods(),
+    getRooms(organizationId),
+  ]);
+  const selectedPeriod =
+    periods.find((period) => period.id === requestedPeriodId) ??
+    periods.find((period) => period.status === "ACTIVE") ??
+    periods[0] ??
+    null;
+  const periodId = selectedPeriod?.id;
+  const counts = await getDashboardCounts(organizationId, periodId);
+
+  const bedSpaces = rooms.flatMap((room) => room.bedSpaces);
+
+  return {
+    admin: { firstName: admin.user.firstName, lastName: admin.user.lastName },
+    organizationName: admin.organizationName,
+    selectedPeriodId: periodId ?? "",
+    selectedPeriodName: selectedPeriod?.name ?? "",
+    stats: {
+      rooms: rooms.length,
+      capacity: rooms.reduce((total, room) => total + room.capacity, 0),
+      availableSpaces: bedSpaces.filter((bedSpace) => bedSpace.status === "AVAILABLE").length,
+      reservedSpaces: bedSpaces.filter((bedSpace) => bedSpace.status === "RESERVED").length,
+      paidSpaces: bedSpaces.filter((bedSpace) => bedSpace.status === "PAID").length,
+      students: counts.studentCount,
+      activeBookings: counts.activeBookings,
+      openPaymentCount: counts.openPaymentCount,
+      paidPaymentCount: counts.paidPaymentCount,
+      paidAmountMinor: Number(counts.paidAmountMinor),
+      openMaintenance: counts.openMaintenance,
+    },
+    rooms,
+    periods,
+  };
+}
+
+export async function getAdminDashboardSectionData(admin, requestedPeriodId, section, includeStudents = false) {
+  const organizationId = admin.organizationId;
+  const periodId = requestedPeriodId || undefined;
+
+  if (section === "rooms") {
+    const [rooms, roomOptions] = await Promise.all([
+      getRooms(organizationId, true),
+      getRoomCreationOptions(organizationId),
+    ]);
+    return { rooms, roomOptions };
+  }
+
+  if (section === "students") {
+    return { residentStudents: await getResidentStudents(organizationId) };
+  }
+
+  if (section === "bookings") {
+    const [bookings, students] = await Promise.all([
+      getBookings(organizationId, periodId),
+      includeStudents ? getStudents(organizationId) : Promise.resolve(null),
+    ]);
+    return { bookings, ...(students ? { students } : {}) };
+  }
+
+  if (section === "payments") {
+    return { payments: await getPayments(organizationId, periodId) };
+  }
+
+  if (section === "maintenance") {
+    const rooms = await prisma.room.findMany({
+      where: { floor: { block: { hostel: { organizationId } } } },
+      select: { id: true, number: true },
+    });
+    const roomNumbers = new Map(rooms.map((room) => [room.id, room.number]));
+    const requests = await prisma.maintenanceRequest.findMany({
+      where: { roomId: { in: rooms.map((room) => room.id) } },
       select: {
         id: true,
         roomId: true,
@@ -128,73 +370,14 @@ export async function getAdminDashboardData(admin, requestedPeriodId) {
         createdAt: true,
       },
       orderBy: { createdAt: "desc" },
-    }),
-    prisma.maintenanceRequest.count({
-      where: {
-        roomId: { in: roomIds },
-        status: { notIn: ["RESOLVED", "CLOSED"] },
-      },
-    }),
-    prisma.booking.count({
-      where: {
-        organizationId,
-        ...periodFilter,
-        status: { in: ["RESERVED", "CONFIRMED"] },
-      },
-    }),
-    prisma.user.count({
-      where: {
-        student: { isNot: null },
-        ...(selectedPeriod
-          ? {
-              bookings: {
-                some: {
-                  organizationId,
-                  accommodationPeriodId: selectedPeriod.id,
-                },
-              },
-            }
-          : {}),
-      },
-    }),
-  ]);
+    });
+    return {
+      maintenanceRequests: requests.map(({ roomId, ...request }) => ({
+        ...request,
+        room: { number: roomNumbers.get(roomId) },
+      })),
+    };
+  }
 
-  const roomNumbers = new Map(rooms.map((room) => [room.id, room.number]));
-  const maintenanceRequests = maintenanceRequestsWithRoomIds.map(({ roomId, ...request }) => ({
-    ...request,
-    room: { number: roomNumbers.get(roomId) },
-  }));
-  const bedSpaces = rooms.flatMap((room) => room.bedSpaces);
-  const availableSpaces = bedSpaces.filter((bedSpace) => bedSpace.status === "AVAILABLE").length;
-  const reservedSpaces = bedSpaces.filter((bedSpace) => bedSpace.status === "RESERVED").length;
-  const paidSpaces = bedSpaces.filter((bedSpace) => bedSpace.status === "PAID").length;
-
-  return {
-    admin: { firstName: admin.user.firstName, lastName: admin.user.lastName },
-    organizationName: admin.organizationName,
-    selectedPeriodId: selectedPeriod?.id ?? "",
-    selectedPeriodName: selectedPeriod?.name ?? "",
-    stats: {
-      rooms: rooms.length,
-      capacity: rooms.reduce((total, room) => total + room.capacity, 0),
-      availableSpaces,
-      reservedSpaces,
-      paidSpaces,
-      students: studentCount,
-      activeBookings,
-      openPaymentCount,
-      paidPaymentCount: paymentSummary._count._all,
-      paidAmountMinor: paymentSummary._sum.amountMinor ?? 0,
-      openMaintenance,
-    },
-    rooms,
-    bookings,
-    students: students.map(({ memberships, ...student }) => ({
-      ...student,
-      isAdmin: memberships.length > 0,
-    })),
-    payments,
-    maintenanceRequests,
-    periods,
-  };
+  return {};
 }

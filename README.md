@@ -22,6 +22,10 @@ Open `http://localhost:3000`.
 
 Copy `.env.example` to `.env.local` and configure external services before enabling database-backed or payment operations.
 
+Room photos use Supabase Storage. Create a **public** bucket named `room-images`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. Keep the service-role key server-only; never use a `NEXT_PUBLIC_` prefix. `SUPABASE_STORAGE_BUCKET` can override the default bucket name. Room uploads accept JPEG, PNG, and WebP files up to 4 MB, with up to 10 photos per room. Rebuild/restart Next.js after setting `SUPABASE_URL` so the image host is allowed by `next/image`.
+
+Payments use Paystack InlineJS in an in-app checkout popup. Set `PAYSTACK_SECRET_KEY` in `.env.local` and keep it server-only. Payment success is verified by the server before confirmation, and the Paystack webhook should be configured to `https://<your-domain>/api/payments/webhook`.
+
 ## Database setup
 
 After adding PostgreSQL connection strings to `.env.local`, generate Prisma Client, apply the initial migration, and seed the single-hostel development inventory:
@@ -40,7 +44,7 @@ Student accounts and reservations require the database. Reservations are held fo
 
 The `/dashboard` route is protected by an approved organization membership with the exact role `ADMIN`. Public registration never grants administrator access. Configure the server-side `ADMIN_USERNAME` and `ADMIN_PASSWORD` values in `.env`; a successful sign-in with those credentials provisions the administrator in the first approved organization. Keep these values private and do not expose them through `NEXT_PUBLIC_*` variables.
 
-The dashboard can filter booking, student, and payment statistics by accommodation period; manage rooms and bed spaces; add/edit students, reset passwords, change account status, and inspect booking history; and create, confirm, cancel, or reassign reservations. Period changes and booking changes are checked against active reservations and recorded payments. Admin actions are recorded in the audit log. Payment records are report-only until payment processing is integrated.
+The dashboard can filter booking, student, and payment statistics by accommodation period; create rooms with their bed spaces and manage room inventory; add/edit students, reset passwords, change account status, and inspect booking history; and create, confirm, cancel, or reassign reservations. Period changes and booking changes are checked against active reservations and recorded payments. Admin actions are recorded in the audit log. Successful Paystack payments are verified and recorded in the payment dashboard.
 
 ## Validation
 

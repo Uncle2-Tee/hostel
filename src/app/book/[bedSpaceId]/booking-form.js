@@ -1,24 +1,88 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { hostels, rooms } from "@/data/hostels";
+import {
+  fetchRoomAvailability,
+  getCachedRoomAvailability,
+  shouldRefreshRoomAvailability,
+} from "@/lib/room-availability";
+
+const fallbackRoomImage =
+  "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
 
 export default function BookingForm({ bedSpaceId }) {
   const router = useRouter();
-  const room = rooms.find((item) => item.id === bedSpaceId);
-  const hostel = hostels.find((item) => item.id === room?.hostelId);
+  const [listing, setListing] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [roomNotFound, setRoomNotFound] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [booking, setBooking] = useState(null);
   const idempotencyKey = useRef(null);
 
+  useEffect(() => {
+    let active = true;
+
+    function applyAvailability(availability) {
+      const rooms = availability.rooms;
+      const room = rooms.find((item) =>
+        item.bedSpaces?.some((bedSpace) => bedSpace.id === bedSpaceId)
+      );
+      const bedSpace = room?.bedSpaces.find((item) => item.id === bedSpaceId);
+      setListing(room && bedSpace ? { room, bedSpace } : null);
+      setRoomNotFound(!room || !bedSpace);
+      if (!room || !bedSpace) {
+        setLoadError("This bed space could not be found.");
+      } else if (bedSpace.status !== "available") {
+        setLoadError("This bed space is no longer available.");
+      } else {
+        setLoadError("");
+      }
+    }
+
+    const cachedAvailability = getCachedRoomAvailability();
+    if (cachedAvailability) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        applyAvailability(cachedAvailability);
+        setLoading(false);
+      });
+    }
+
+    async function loadRoom() {
+      try {
+        const availability = await fetchRoomAvailability();
+        if (active) applyAvailability(availability);
+      } catch (error) {
+        if (active) setLoadError(error.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    if (shouldRefreshRoomAvailability(cachedAvailability)) loadRoom();
+    return () => {
+      active = false;
+    };
+  }, [bedSpaceId, loadAttempt]);
+
+  function retryRoomLoad() {
+    setLoading(true);
+    setLoadError("");
+    setRoomNotFound(false);
+    setListing(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
+
   async function submitReservation(event) {
     event.preventDefault();
-    if (!room || submitting) return;
+    if (!listing || submitting) return;
 
     setSubmitting(true);
     setMessage("");
@@ -33,14 +97,14 @@ export default function BookingForm({ bedSpaceId }) {
           "Idempotency-Key": key,
         },
         body: JSON.stringify({
-          bedSpaceId: room.id,
+          bedSpaceId,
           phone: form.get("phone"),
           studentNumber: form.get("studentNumber"),
         }),
       });
       const result = await response.json();
       if (response.status === 401) {
-        router.push(`/login?next=${encodeURIComponent(`/book/${room.id}`)}`);
+        router.push(`/login?next=${encodeURIComponent(`/book/${bedSpaceId}`)}`);
         return;
       }
       if (!response.ok) throw new Error(result.error || "Could not reserve this room.");
@@ -52,14 +116,35 @@ export default function BookingForm({ bedSpaceId }) {
     }
   }
 
-  if (!room || !hostel) {
+  if (loading) {
+    return <main className="booking-page"><div className="booking-content">Loading room…</div></main>;
+  }
+
+  if (!listing || loadError) {
     return (
       <main className="booking-page">
-        <Link href="/rooms" className="rooms-home-link"><ArrowLeft size={15} /> Back to rooms</Link>
-        <div className="booking-card"><h1>Room not found</h1><p>This room is not in the current room list.</p></div>
+        <div className="booking-content">
+          <Link href="/rooms" className="rooms-home-link"><ArrowLeft size={15} /> Back to rooms</Link>
+          <section className="booking-card">
+            <h1>{roomNotFound ? "Room not found" : listing ? "Bed space unavailable" : "Availability temporarily unavailable"}</h1>
+            <p role="alert">{loadError || "Could not load live room availability. Please try again."}</p>
+            {!roomNotFound && (
+              <button
+                className="btn btn-primary"
+                type="button"
+                onClick={retryRoomLoad}
+              >
+                Try again
+              </button>
+            )}
+          </section>
+        </div>
       </main>
     );
   }
+
+  const { room, bedSpace } = listing;
+  const image = typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
 
   return (
     <main className="booking-page">
@@ -68,13 +153,13 @@ export default function BookingForm({ bedSpaceId }) {
         <div className="booking-layout">
           <article className="booking-room-card">
             <div className="booking-room-image">
-              <Image src={room.image} alt={`Room ${room.roomNumber} at ${hostel.name}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
+              <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
             </div>
             <div className="booking-room-info">
               <span className="room-status available">Available</span>
-              <h1>Room {room.roomNumber} · Bed {room.bed}</h1>
-              <p>{hostel.name} · {hostel.location}</p>
-              <strong>GHS {room.price.toLocaleString()} <span>/ semester</span></strong>
+              <h1>Room {room.roomNumber} · Bed {bedSpace.code}</h1>
+              <p>{room.hostelName} · {room.hostelLocation}</p>
+              <strong>GHS {bedSpace.price.toLocaleString()} <span>/ semester</span></strong>
             </div>
           </article>
 
@@ -85,14 +170,19 @@ export default function BookingForm({ bedSpaceId }) {
                 <h2>Your room is reserved</h2>
                 <p>Reservation reference: <strong>{booking.reference}</strong></p>
                 <p>Reserved until {new Date(booking.expiresAt).toLocaleString()}.</p>
-                <p>You can pay later before the reservation expires. Unpaid reservations are released after 48 hours.</p>
-                <Link href="/rooms" className="btn btn-primary">Back to rooms</Link>
+                <p>You can pay securely now or before the reservation expires.</p>
+                <Link
+                  href={`/payment/${bedSpaceId}?bookingReference=${encodeURIComponent(booking.reference)}`}
+                  className="btn btn-primary"
+                >
+                  Pay now with Paystack
+                </Link>
               </>
             ) : (
               <form onSubmit={submitReservation}>
                 <span className="section-kicker">Reserve your space</span>
                 <h2>Confirm reservation</h2>
-                <p>Your room will be held for 48 hours. You can arrange payment later.</p>
+                <p>Your room will be held for 48 hours. You can pay securely with Paystack now or later.</p>
                 <label htmlFor="phone">Phone number</label>
                 <input
                   id="phone"

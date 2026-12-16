@@ -1,0 +1,78 @@
+const roomAvailabilityCacheKey = "hostelsync-room-availability";
+const roomAvailabilityCacheMaxAge = 15 * 60 * 1000;
+const roomAvailabilityFreshFor = 10 * 1000;
+let roomAvailabilityRequest;
+
+export function rememberRoomAvailability(rooms) {
+  try {
+    window.sessionStorage.setItem(
+      roomAvailabilityCacheKey,
+      JSON.stringify({ savedAt: Date.now(), rooms })
+    );
+  } catch (error) {
+    console.warn("Could not cache room availability:", error);
+  }
+}
+
+export function getCachedRoomAvailability() {
+  try {
+    const cached = JSON.parse(window.sessionStorage.getItem(roomAvailabilityCacheKey));
+    const ageMs = typeof cached?.savedAt === "number" ? Date.now() - cached.savedAt : -1;
+    if (
+      !cached ||
+      !Array.isArray(cached.rooms) ||
+      ageMs < 0 ||
+      ageMs > roomAvailabilityCacheMaxAge
+    ) {
+      return null;
+    }
+    return { rooms: cached.rooms, isStale: true, ageMs };
+  } catch (error) {
+    console.warn("Could not read cached room availability:", error);
+    return null;
+  }
+}
+
+function waitBeforeRetry(attempt) {
+  return new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
+}
+
+async function requestRoomAvailability() {
+  let lastError;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch("/api/rooms", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Could not load live room availability.");
+      }
+      if (!Array.isArray(result.rooms)) {
+        throw new Error("The room availability response was invalid.");
+      }
+
+      rememberRoomAvailability(result.rooms);
+      return { rooms: result.rooms, isStale: false };
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2) await waitBeforeRetry(attempt);
+    }
+  }
+
+  const cachedAvailability = getCachedRoomAvailability();
+  if (cachedAvailability) return cachedAvailability;
+  throw lastError ?? new Error("Could not load live room availability.");
+}
+
+export function fetchRoomAvailability() {
+  if (!roomAvailabilityRequest) {
+    roomAvailabilityRequest = requestRoomAvailability().finally(() => {
+      roomAvailabilityRequest = undefined;
+    });
+  }
+  return roomAvailabilityRequest;
+}
+
+export function shouldRefreshRoomAvailability(availability) {
+  return !availability || availability.ageMs > roomAvailabilityFreshFor;
+}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { expireReservations } from "@/lib/reservations";
 import { prisma } from "@/lib/prisma";
+import { compareRoomNumbers } from "@/lib/room-order";
 
 function getRoomStatus(bedSpaces, availableSpaces) {
   if (availableSpaces.length > 0) return "available";
@@ -21,7 +21,6 @@ export async function GET() {
   }
 
   try {
-    await expireReservations();
     const rooms = await prisma.room.findMany({
       where: {
         operationalStatus: "ACTIVE",
@@ -47,8 +46,12 @@ export async function GET() {
       orderBy: { number: "asc" },
     });
 
+    const sortedRooms = [...rooms].sort((left, right) =>
+      compareRoomNumbers(left.number, right.number)
+    );
+
     return NextResponse.json({
-      rooms: rooms.map((room) => {
+      rooms: sortedRooms.map((room) => {
         const hostel = room.floor.block.hostel;
         const availableBedSpaces = room.bedSpaces.filter(
           (bedSpace) => bedSpace.status === "AVAILABLE"
@@ -62,6 +65,7 @@ export async function GET() {
           hostelName: hostel.name,
           hostelLocation: `${hostel.address}, ${hostel.city}`,
           roomNumber: room.number,
+          description: room.description,
           type: room.category.name,
           status: getRoomStatus(room.bedSpaces, availableBedSpaces),
           capacity: room.capacity,

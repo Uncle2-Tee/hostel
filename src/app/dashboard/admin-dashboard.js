@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -58,6 +59,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   const router = useRouter();
   const [section, setSection] = useState("overview");
   const [data, setData] = useState(initialData ?? null);
+  const [loadedSections, setLoadedSections] = useState(() => new Set(["overview", "periods"]));
   const [selectedPeriodId, setSelectedPeriodId] = useState(initialData?.selectedPeriodId ?? "");
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(initialError);
@@ -66,17 +68,29 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   const [busyAction, setBusyAction] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [studentEditor, setStudentEditor] = useState(null);
+  const [roomEditorOpen, setRoomEditorOpen] = useState(false);
+  const [roomFloorId, setRoomFloorId] = useState("");
   const [bookingEditorOpen, setBookingEditorOpen] = useState(false);
   const [historyStudentId, setHistoryStudentId] = useState("");
   const [historyLoadingId, setHistoryLoadingId] = useState("");
   const [studentHistoryById, setStudentHistoryById] = useState({});
 
-  const loadDashboard = useCallback(async (periodId = selectedPeriodId) => {
+  const loadDashboard = useCallback(async (
+    periodId = selectedPeriodId,
+    requestedSection = section,
+    includeSummary = true
+  ) => {
     setRefreshing(true);
     setError("");
     setErrorStatus(0);
     try {
-      const query = periodId ? `?periodId=${encodeURIComponent(periodId)}` : "";
+      const params = new URLSearchParams({ section: requestedSection });
+      if (periodId) params.set("periodId", periodId);
+      if (includeSummary && requestedSection !== "overview") params.set("summary", "1");
+      if (requestedSection === "bookings" && !loadedSections.has("students")) {
+        params.set("includeStudents", "1");
+      }
+      const query = `?${params.toString()}`;
       const response = await fetch(`/api/admin/overview${query}`, { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) {
@@ -86,15 +100,26 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       }
       setError("");
       setErrorStatus(0);
-      setData(result);
-      setSelectedPeriodId(result.selectedPeriodId);
+      setData((currentData) => ({ ...currentData, ...result }));
+      if (result.selectedPeriodId) setSelectedPeriodId(result.selectedPeriodId);
+      setLoadedSections((currentSections) => {
+        const nextSections = new Set(currentSections);
+        if (includeSummary) {
+          nextSections.add("overview");
+          nextSections.add("periods");
+        }
+        if (requestedSection === "rooms" && Array.isArray(result.rooms)) nextSections.add("rooms");
+        if (requestedSection !== "overview") nextSections.add(requestedSection);
+        if (requestedSection === "bookings" && result.students) nextSections.add("students");
+        return nextSections;
+      });
     } catch (loadError) {
       console.error("Could not load the admin dashboard:", loadError);
       setError("Could not load dashboard data. Check your connection and try again.");
     } finally {
       setRefreshing(false);
     }
-  }, [selectedPeriodId]);
+  }, [selectedPeriodId, section, loadedSections]);
 
   async function runAction(action, key) {
     setBusyAction(key);
@@ -133,6 +158,16 @@ export default function AdminDashboard({ initialData, initialError = "", initial
     if (success) setStudentEditor(null);
   }
 
+  async function submitRoom(event) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const success = await runAction(
+      { ...Object.fromEntries(formData.entries()), action: "create-room" },
+      "room-form"
+    );
+    if (success) setRoomEditorOpen(false);
+  }
+
   async function submitReservation(event) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
@@ -141,6 +176,40 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       "booking-form"
     );
     if (success) setBookingEditorOpen(false);
+  }
+
+  async function submitRoomDetails(event, roomId) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    await runAction({
+      action: "update-room-details",
+      roomId,
+      description: formData.get("description"),
+    }, `${roomId}:details`);
+  }
+
+  async function uploadRoomImage(event, roomId) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusyAction(`${roomId}:image`);
+    setError("");
+    setErrorStatus(0);
+    setNotice("");
+    try {
+      const response = await fetch(`/api/admin/rooms/${encodeURIComponent(roomId)}/images`, {
+        method: "POST",
+        body: new FormData(form),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not upload the room photo.");
+      form.reset();
+      setNotice(result.message);
+      await loadDashboard(selectedPeriodId, "rooms", true);
+    } catch (uploadError) {
+      setError(uploadError.message);
+    } finally {
+      setBusyAction("");
+    }
   }
 
   async function toggleBookingHistory(studentId) {
@@ -212,7 +281,12 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               type="button"
               key={id}
               aria-current={section === id ? "page" : undefined}
-              onClick={() => setSection(id)}
+              onClick={() => {
+                setSection(id);
+                if (!loadedSections.has(id)) {
+                  loadDashboard(selectedPeriodId, id, false);
+                }
+              }}
             >
               <Icon size={18} /><span>{label}</span>
             </button>
@@ -235,8 +309,12 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                   value={selectedPeriodId}
                   disabled={refreshing}
                   onChange={(event) => {
-                    setSelectedPeriodId(event.target.value);
-                    loadDashboard(event.target.value);
+                    const periodId = event.target.value;
+                    setSelectedPeriodId(periodId);
+                    const nextLoadedSections = new Set(["overview", "periods"]);
+                    if (loadedSections.has("students")) nextLoadedSections.add("students");
+                    setLoadedSections(nextLoadedSections);
+                    loadDashboard(periodId, section, true);
                   }}
                 >
                   {data.periods.map((period) => (
@@ -269,6 +347,49 @@ export default function AdminDashboard({ initialData, initialError = "", initial
           </div>
         )}
         {notice && <p className="admin-notice" role="status">{notice}</p>}
+
+        {roomEditorOpen && (
+          <div className="admin-modal-backdrop">
+            <form className="admin-modal admin-modal-compact" role="dialog" aria-modal="true" aria-labelledby="room-modal-title" onSubmit={submitRoom}>
+              <h2 id="room-modal-title">Add room</h2>
+              <div className="admin-form-grid">
+                <label className="admin-form-full">Room number<input name="number" maxLength={32} autoFocus required placeholder="e.g. 101" /></label>
+                <label className="admin-form-full">Floor
+                  <select name="floorId" value={roomFloorId} onChange={(event) => setRoomFloorId(event.target.value)} required>
+                    {(data?.roomOptions?.floors ?? []).map((floor) => (
+                      <option key={floor.id} value={floor.id}>{floor.hostelName} · {floor.blockName} · Floor {floor.number}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="admin-form-full">Room category
+                  <select
+                    key={roomFloorId}
+                    name="categoryId"
+                    required
+                    defaultValue={data?.roomOptions?.categories.find((category) => category.hostelId === data.roomOptions.floors.find((floor) => floor.id === roomFloorId)?.hostelId)?.id ?? ""}
+                  >
+                    {(data?.roomOptions?.categories ?? [])
+                      .filter((category) => category.hostelId === data?.roomOptions?.floors.find((floor) => floor.id === roomFloorId)?.hostelId)
+                      .map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
+                </label>
+                <label>Bed spaces<input name="capacity" type="number" min="1" max="50" step="1" required placeholder="e.g. 4" /></label>
+                <label>Price per bed (GH₵)<input name="priceGhs" type="number" min="0.01" max="21474836.47" step="0.01" required placeholder="e.g. 2800.00" /></label>
+              </div>
+              {!data?.roomOptions?.floors.length && <p className="admin-modal-error">Set up a hostel floor before adding a room.</p>}
+              {!!data?.roomOptions?.floors.length && !data.roomOptions.categories.some((category) => category.hostelId === data.roomOptions.floors.find((floor) => floor.id === roomFloorId)?.hostelId) && (
+                <p className="admin-modal-error">Create a room category for this hostel before adding a room.</p>
+              )}
+              {error && <p className="admin-modal-error" role="alert">{error}</p>}
+              <div className="admin-modal-actions">
+                <button className="btn btn-ghost" type="button" onClick={() => setRoomEditorOpen(false)}>Cancel</button>
+                <button className="btn btn-primary" type="submit" disabled={busyAction === "room-form" || !data?.roomOptions?.floors.length || !data.roomOptions.categories.some((category) => category.hostelId === data.roomOptions.floors.find((floor) => floor.id === roomFloorId)?.hostelId)}>
+                  {busyAction === "room-form" ? "Creating…" : "Create room"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
 
         {studentEditor && (
           <div className="admin-modal-backdrop">
@@ -341,7 +462,11 @@ export default function AdminDashboard({ initialData, initialError = "", initial
           </div>
         )}
 
-        {data ? (
+        {data && !loadedSections.has(section) ? (
+          <div className="admin-loading">
+            {refreshing ? `Loading ${pageTitle.toLowerCase()}…` : `${pageTitle} data is not available.`}
+          </div>
+        ) : data ? (
           <>
             {section === "overview" && (
               <>
@@ -353,51 +478,37 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                   <article className="metric-card"><span>Payments received</span><strong>{money(stats.paidAmountMinor)}</strong><small>{stats.paidPaymentCount} received · {stats.openPaymentCount} open records</small></article>
                   <article className="metric-card"><span>Open maintenance</span><strong>{stats.openMaintenance}</strong><small>Requests needing attention</small></article>
                 </div>
-                <div className="dashboard-panels admin-panels">
-                  <article className="panel">
-                    <h2>Recent bookings · {data.selectedPeriodName || "all periods"}</h2>
-                    {data.bookings.length ? (
-                      <DataTable headings={["Reference", "Student", "Room", "Status"]}>
-                        {data.bookings.slice(0, 6).map((booking) => (
-                          <tr key={booking.id}>
-                            <td>{booking.reference}</td>
-                            <td>{booking.student.firstName} {booking.student.lastName}</td>
-                            <td>Room {booking.bedSpace.room.number} · Bed {booking.bedSpace.code}</td>
-                            <td><Status value={booking.status} /></td>
-                          </tr>
-                        ))}
-                      </DataTable>
-                    ) : <EmptyState>No bookings have been made yet.</EmptyState>}
-                  </article>
-                  <article className="panel">
-                    <h2>Room availability</h2>
-                    <div className="admin-room-summary">
-                      {data.rooms.map((room) => {
-                        const available = room.bedSpaces.filter((bed) => bed.status === "AVAILABLE").length;
-                        return (
-                          <div key={room.id}>
-                            <span>Room {room.number}</span>
-                            <strong>{available} / {room.capacity} available</strong>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </article>
-                </div>
               </>
             )}
 
             {section === "rooms" && (
               <section className="panel admin-section">
-                <div className="admin-section-heading"><h2>Rooms and bed spaces</h2><p>Manage availability and maintenance holds.</p></div>
+                <div className="admin-section-heading">
+                  <div><h2>Rooms and bed spaces</h2><p>Manage availability and maintenance holds.</p></div>
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    onClick={() => {
+                      setRoomFloorId(data.roomOptions.floors[0]?.id ?? "");
+                      setRoomEditorOpen(true);
+                    }}
+                  >
+                    Add room
+                  </button>
+                </div>
                 {data.rooms.length ? (
                   <div className="admin-room-grid">
                     {data.rooms.map((room) => (
-                      <article className="admin-room-card" key={room.id}>
-                        <div className="admin-room-card-heading">
-                          <div><h3>Room {room.number}</h3><span>{room.category.name} · Capacity {room.capacity}</span></div>
-                          <div className="admin-room-card-controls">
-                            <Status value={room.operationalStatus} />
+                      <details className="admin-room-card" key={room.id}>
+                        <summary className="admin-room-card-summary">
+                          <div>
+                            <h3>Room {room.number}</h3>
+                            <span>{room.category.name} · Capacity {room.capacity}</span>
+                          </div>
+                        </summary>
+                        <div className="admin-room-card-content">
+                          <div className="admin-room-card-heading">
+                            <span>Room details and bed spaces</span>
                             <button
                               className="admin-link-button"
                               type="button"
@@ -407,47 +518,117 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                               Add bed
                             </button>
                           </div>
-                        </div>
-                        {room.bedSpaces.length ? room.bedSpaces.map((bed) => {
-                          const editable = ["AVAILABLE", "MAINTENANCE", "BLOCKED"].includes(bed.status);
-                          return (
-                            <div className="admin-bed-row" key={bed.id}>
-                              <span>Bed {bed.code}</span>
-                              <strong>{money(bed.pricePaisa)}</strong>
-                              {editable ? (
-                                <select
-                                  aria-label={`Set status for room ${room.number}, bed ${bed.code}`}
-                                  value={bed.status}
-                                  disabled={busyAction === bed.id}
-                                  onChange={(event) => runAction({
-                                    action: "bed-space-status",
-                                    bedSpaceId: bed.id,
-                                    status: event.target.value,
-                                  }, bed.id)}
-                                >
-                                  <option value="AVAILABLE">Available</option>
-                                  <option value="MAINTENANCE">Maintenance</option>
-                                  <option value="BLOCKED">Blocked</option>
-                                </select>
-                              ) : <Status value={bed.status} />}
-                              {editable && room.capacity > 1 && (
-                                <button
-                                  className="admin-link-button admin-danger-link"
-                                  type="button"
-                                  disabled={busyAction === `${bed.id}:remove`}
-                                  onClick={() => {
-                                    if (window.confirm(`Remove bed ${bed.code} from room ${room.number}?`)) {
-                                      runAction({ action: "remove-bed-space", bedSpaceId: bed.id }, `${bed.id}:remove`);
-                                    }
-                                  }}
-                                >
-                                  Remove
-                                </button>
-                              )}
+                          <form
+                            className="admin-room-details"
+                            onSubmit={(event) => submitRoomDetails(event, room.id)}
+                          >
+                            <label htmlFor={`room-description-${room.id}`}>Description</label>
+                            <textarea
+                              id={`room-description-${room.id}`}
+                              name="description"
+                              defaultValue={room.description ?? ""}
+                              maxLength={1200}
+                              rows={3}
+                              placeholder="Describe the room, amenities, and other useful details."
+                            />
+                            <div className="admin-room-details-footer">
+                              <small>Shown with the room on the public listing.</small>
+                              <button
+                                className="btn btn-ghost"
+                                type="submit"
+                                disabled={busyAction === `${room.id}:details`}
+                              >
+                                {busyAction === `${room.id}:details` ? "Saving…" : "Save details"}
+                              </button>
                             </div>
-                          );
-                        }) : <EmptyState>No bed spaces configured for this room.</EmptyState>}
-                      </article>
+                          </form>
+                          <div className="admin-room-photos">
+                            <div className="admin-room-photos-heading">
+                              <strong>Room photos</strong>
+                              <span>{room.images.length} / 10</span>
+                            </div>
+                            {room.images.length ? (
+                              <div className="admin-room-image-grid">
+                                {room.images.map((image, index) => (
+                                  <Image
+                                    key={image.id}
+                                    src={image.url}
+                                    alt={`Room ${room.number}, photo ${index + 1}`}
+                                    width={180}
+                                    height={120}
+                                    sizes="(max-width: 620px) 40vw, 180px"
+                                  />
+                                ))}
+                              </div>
+                            ) : <p className="admin-room-photo-empty">No photos uploaded yet.</p>}
+                            {room.images.length < 10 ? (
+                              <form className="admin-room-upload" onSubmit={(event) => uploadRoomImage(event, room.id)}>
+                                <label>
+                                  Add a photo
+                                  <input
+                                    type="file"
+                                    name="image"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    required
+                                    disabled={busyAction === `${room.id}:image`}
+                                  />
+                                </label>
+                                <button
+                                  className="btn btn-ghost"
+                                  type="submit"
+                                  disabled={busyAction === `${room.id}:image`}
+                                >
+                                  {busyAction === `${room.id}:image` ? "Uploading…" : "Upload photo"}
+                                </button>
+                                <small>JPEG, PNG, or WebP · up to 4 MB</small>
+                              </form>
+                            ) : <p className="admin-room-photo-empty">Photo limit reached for this room.</p>}
+                          </div>
+                          {room.bedSpaces.length ? room.bedSpaces.map((bed) => {
+                            const editable = ["AVAILABLE", "MAINTENANCE", "BLOCKED"].includes(bed.status);
+                            return (
+                              <div className="admin-bed-row" key={bed.id}>
+                                <div className="admin-bed-info">
+                                  <span>Bed {bed.code}</span>
+                                  <strong>{money(bed.pricePaisa)}</strong>
+                                </div>
+                                <div className="admin-bed-controls">
+                                  {editable ? (
+                                    <select
+                                      aria-label={`Set status for room ${room.number}, bed ${bed.code}`}
+                                      value={bed.status}
+                                      disabled={busyAction === bed.id}
+                                      onChange={(event) => runAction({
+                                        action: "bed-space-status",
+                                        bedSpaceId: bed.id,
+                                        status: event.target.value,
+                                      }, bed.id)}
+                                    >
+                                      <option value="AVAILABLE">Available</option>
+                                      <option value="MAINTENANCE">Maintenance</option>
+                                      <option value="BLOCKED">Blocked</option>
+                                    </select>
+                                  ) : <Status value={bed.status} />}
+                                  {editable && room.capacity > 1 && (
+                                    <button
+                                      className="admin-link-button admin-danger-link"
+                                      type="button"
+                                      disabled={busyAction === `${bed.id}:remove`}
+                                      onClick={() => {
+                                        if (window.confirm(`Remove bed ${bed.code} from room ${room.number}?`)) {
+                                          runAction({ action: "remove-bed-space", bedSpaceId: bed.id }, `${bed.id}:remove`);
+                                        }
+                                      }}
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          }) : <EmptyState>No bed spaces configured for this room.</EmptyState>}
+                        </div>
+                      </details>
                     ))}
                   </div>
                 ) : <EmptyState>No rooms have been configured.</EmptyState>}
@@ -457,33 +638,25 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             {section === "students" && (
               <section className="panel admin-section">
                 <div className="admin-section-heading">
-                  <div><h2>Student accounts</h2><p>All registered students · edit profiles, review history, or change account status.</p></div>
-                  <button
-                    className="btn btn-primary"
-                    type="button"
-                    onClick={() => setStudentEditor({
-                      mode: "create",
-                      firstName: "",
-                      lastName: "",
-                      email: "",
-                      studentNumber: "",
-                      phone: "",
-                      institution: "",
-                      programme: "",
-                      academicLevel: "",
-                    })}
-                  >
-                    Add student
-                  </button>
+                  <div><h2>Current residents</h2><p>Students with a paid booking and an active hostel allocation.</p></div>
                 </div>
-                {data.students.length ? (
-                  <DataTable headings={["Student", "Student number", "Email", "Status", "Actions"]}>
-                    {data.students.map((student) => (
+                {data.residentStudents.length ? (
+                  <DataTable headings={["Student", "Index number", "Room / bed", "Period", "Payment", "Staying since", "Account", "Actions"]}>
+                    {data.residentStudents.map((student) => (
                       <Fragment key={student.id}>
                       <tr>
-                        <td>{student.firstName} {student.lastName}</td>
+                        <td>
+                          {student.firstName} {student.lastName}
+                          <small className="admin-table-detail">{student.email}</small>
+                        </td>
                         <td>{student.student.studentNumber}</td>
-                        <td>{student.email}</td>
+                        <td>Room {student.currentStay.bedSpace.room.number} · Bed {student.currentStay.bedSpace.code}</td>
+                        <td>{student.currentStay.period.name}</td>
+                        <td>
+                          <Status value="PAID" />
+                          <small className="admin-table-detail">{money(student.currentStay.amountMinor)}</small>
+                        </td>
+                        <td>{date(student.currentStay.allocation.allocatedAt)}</td>
                         <td><Status value={student.status} /></td>
                         <td>
                           <div className="admin-student-actions">
@@ -533,7 +706,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                       </tr>
                       {historyStudentId === student.id && (
                         <tr className="admin-history-row">
-                          <td colSpan={5}>
+                          <td colSpan={8}>
                             <strong>Recent bookings for {student.firstName} {student.lastName}</strong>
                             {historyLoadingId === student.id ? (
                               <p className="admin-empty">Loading booking history…</p>
@@ -556,7 +729,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                       </Fragment>
                     ))}
                   </DataTable>
-                ) : <EmptyState>No student accounts have been registered.</EmptyState>}
+                ) : <EmptyState>No current residents have a paid booking and active hostel allocation.</EmptyState>}
               </section>
             )}
 

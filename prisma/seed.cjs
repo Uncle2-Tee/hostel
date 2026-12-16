@@ -104,6 +104,24 @@ const roomSeed = [
   },
 ];
 
+let nextBedNumber = 10;
+for (let roomNumber = 5; roomNumber <= 20; roomNumber += 1) {
+  for (const bed of ["A", "B", "C", "D"]) {
+    roomSeed.push({
+      bedId: `gh-${String(nextBedNumber).padStart(3, "0")}`,
+      roomId: `gh-room-${roomNumber}`,
+      number: String(roomNumber),
+      bed,
+      capacity: 4,
+      type: "Standard",
+      status: "AVAILABLE",
+      price: 240000,
+      image: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85",
+    });
+    nextBedNumber += 1;
+  }
+}
+
 async function main() {
   const organization = await prisma.organization.upsert({
     where: { code: "GOLDEN-HEIGHTS" },
@@ -151,11 +169,19 @@ async function main() {
     });
   }
 
+  const uniqueRooms = new Map();
   for (const room of roomSeed) {
+    if (!uniqueRooms.has(room.roomId)) {
+      uniqueRooms.set(room.roomId, room);
+    }
+  }
+
+  const roomIdsByNumber = new Map();
+  for (const room of uniqueRooms.values()) {
     const categoryId = `gh-category-${room.type.toLowerCase()}`;
-    await prisma.room.upsert({
-      where: { id: room.roomId },
-      update: { capacity: room.capacity },
+    const savedRoom = await prisma.room.upsert({
+      where: { floorId_number: { floorId: "gh-floor-1", number: room.number } },
+      update: { capacity: room.capacity, categoryId, operationalStatus: "ACTIVE" },
       create: {
         id: room.roomId,
         floorId: "gh-floor-1",
@@ -163,20 +189,24 @@ async function main() {
         number: room.number,
         capacity: room.capacity,
       },
+      select: { id: true },
     });
-
+    roomIdsByNumber.set(room.number, savedRoom.id);
     await prisma.roomImage.upsert({
-      where: { id: `${room.roomId}-image` },
+      where: { id: `${savedRoom.id}-image` },
       update: {},
-      create: { id: `${room.roomId}-image`, roomId: room.roomId, url: room.image, position: 0 },
+      create: { id: `${savedRoom.id}-image`, roomId: savedRoom.id, url: room.image, position: 0 },
     });
+  }
 
+  for (const room of roomSeed) {
+    const roomId = roomIdsByNumber.get(room.number);
     await prisma.bedSpace.upsert({
-      where: { id: room.bedId },
-      update: {},
+      where: { roomId_code: { roomId, code: room.bed } },
+      update: { status: room.status, pricePaisa: room.price },
       create: {
         id: room.bedId,
-        roomId: room.roomId,
+        roomId,
         code: room.bed,
         status: room.status,
         pricePaisa: room.price,

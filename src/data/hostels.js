@@ -133,4 +133,20 @@ export const rooms = [
     image:
       "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=85",
   },
+  ...Array.from({ length: 16 }, (_, roomIndex) => {
+    const roomNumber = String(roomIndex + 5);
+    return ["A", "B", "C", "D"].map((bed, bedIndex) => ({
+      id: `gh-fallback-${roomNumber}-${bed}`,
+      roomId: `gh-room-${roomNumber}`,
+      hostelId: "golden-heights",
+      roomNumber,
+      bed,
+      capacity: 4,
+      type: "Standard",
+      status: "available",
+      price: 2400,
+      image:
+        "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85",
+    }));
+  }).flat(),
 ];

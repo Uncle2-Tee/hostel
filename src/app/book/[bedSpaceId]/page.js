@@ -3,7 +3,7 @@ import BookingForm from "./booking-form";
 
 async function BookingRoute({ params }) {
   const { bedSpaceId } = await params;
-  return <BookingForm bedSpaceId={bedSpaceId} />;
+  return <BookingForm key={bedSpaceId} bedSpaceId={bedSpaceId} />;
 }
 
 export default function BookingPage({ params }) {

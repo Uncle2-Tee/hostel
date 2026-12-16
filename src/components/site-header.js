@@ -22,8 +22,8 @@ export default function SiteHeader() {
         className={`nav-links${menuOpen ? " open" : ""}`}
         aria-label="Main navigation"
       >
-        <Link href="/rooms" onClick={closeMenu}>Rooms</Link>
         <Link href="/how-it-works" onClick={closeMenu}>How it works</Link>
+        <Link href="/rooms" onClick={closeMenu}>Rooms</Link>
         <Link href="/reviews" onClick={closeMenu}>Reviews</Link>
         <div className="mobile-nav-actions">
           <Link href="/login" className="btn btn-ghost" onClick={closeMenu}>Log in</Link>

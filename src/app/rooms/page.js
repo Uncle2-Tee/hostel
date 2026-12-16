@@ -5,6 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import SiteFooter from "@/components/site-footer";
 import { hostels, rooms } from "@/data/hostels";
+import { compareRoomNumbers } from "@/lib/room-order";
+import { fetchRoomAvailability, rememberRoomAvailability } from "@/lib/room-availability";
+
+const fallbackRoomImage =
+  "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
 
 function getRoomStatus(bedSpaces, availableSpaces) {
   if (availableSpaces.length > 0) return "available";
@@ -37,11 +42,12 @@ function getFallbackRoomListings(bedSpaces) {
       price: representativeBedSpace.price,
       image: representativeBedSpace.image,
     };
-  });
+  }).sort((left, right) => compareRoomNumbers(left.roomNumber, right.roomNumber));
 }
 
 export default function RoomsPage() {
   const [liveRooms, setLiveRooms] = useState(null);
+  const [availabilityIsStale, setAvailabilityIsStale] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -52,14 +58,11 @@ export default function RoomsPage() {
       if (!active || isRefreshing) return;
       isRefreshing = true;
       try {
-        const response = await fetch("/api/rooms", { cache: "no-store" });
-        const result = await response.json();
-        if (!response.ok) return;
-        if (!Array.isArray(result.rooms)) {
-          throw new Error("The room availability response was invalid.");
-        }
+        const availability = await fetchRoomAvailability();
         if (active) {
-          setLiveRooms(result.rooms);
+          setLiveRooms(availability.rooms);
+          setAvailabilityIsStale(availability.isStale);
+          if (!availability.isStale) rememberRoomAvailability(availability.rooms);
           if (!refreshTimer) {
             refreshTimer = window.setInterval(() => {
               if (document.visibilityState === "visible") refreshRooms();
@@ -94,10 +97,17 @@ export default function RoomsPage() {
     <main className="rooms-page">
       <section className="rooms-content">
         <Link href="/" className="rooms-home-link">← Home</Link>
+        {availabilityIsStale && (
+          <p className="room-count" role="status">
+            Showing recently saved availability. The server will recheck before confirming a reservation.
+          </p>
+        )}
         <div className="rooms-list">
             {roomList.map((room, index) => {
               const hostel = hostels.find((item) => item.id === room.hostelId);
               const hostelName = room.hostelName ?? hostel?.name ?? "Golden Heights";
+              const image =
+                typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
               const statusLabel =
                 room.status === "available"
                   ? "Available"
@@ -114,7 +124,7 @@ export default function RoomsPage() {
               return (
                 <article className="room-result" key={room.id}>
                   <div className="room-result-image">
-                    <Image src={room.image} alt={`Room ${room.roomNumber} at ${hostelName}`} fill sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 25vw" loading={index < 2 ? "eager" : "lazy"} />
+                    <Image src={image} alt={`Room ${room.roomNumber} at ${hostelName}`} fill sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 25vw" loading={index < 2 ? "eager" : "lazy"} />
                     <span className={`room-status ${room.status}`}>{statusLabel}</span>
                   </div>
                   <div className="room-result-body">
@@ -125,6 +135,7 @@ export default function RoomsPage() {
                     <p className="room-availability">
                       {availableSpaces} of {capacity} {capacity === 1 ? "spot" : "spots"} available
                     </p>
+                    {room.description && <p className="room-description">{room.description}</p>}
                     {availableSpaces > 0 && room.bedSpaceId ? (
                       <div className="room-actions">
                         <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>

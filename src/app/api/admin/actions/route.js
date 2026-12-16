@@ -23,6 +23,77 @@ function bedSpaceCode(index) {
   return code;
 }
 
+async function createRoom(admin, body) {
+  const floorId = body.floorId;
+  const categoryId = body.categoryId;
+  const number = typeof body.number === "string" ? body.number.trim() : "";
+  const capacityValue = typeof body.capacity === "string" ? body.capacity : "";
+  const priceValue = typeof body.priceGhs === "string" ? body.priceGhs : "";
+  if (
+    !isValidId(floorId) ||
+    !isValidId(categoryId) ||
+    number.length < 1 ||
+    number.length > 32 ||
+    !/^\d+$/.test(capacityValue)
+  ) {
+    fail(400, "Provide a room number, floor, category, and valid capacity.");
+  }
+
+  const capacity = Number(capacityValue);
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 50) {
+    fail(400, "Room capacity must be between 1 and 50 bed spaces.");
+  }
+  if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(priceValue)) {
+    fail(400, "Enter a valid bed-space price in Ghana cedis.");
+  }
+  const [wholeCedis, fractionalCedis = ""] = priceValue.split(".");
+  const pricePaisa = Number(wholeCedis) * 100 + Number(fractionalCedis.padEnd(2, "0"));
+  if (!Number.isSafeInteger(pricePaisa) || pricePaisa < 1 || pricePaisa > 2147483647) {
+    fail(400, "Bed-space price must be greater than zero and within the supported range.");
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    const floor = await transaction.floor.findFirst({
+      where: {
+        id: floorId,
+        block: { hostel: { organizationId: admin.organizationId } },
+      },
+      select: { id: true, block: { select: { hostelId: true } } },
+    });
+    if (!floor) fail(404, "Choose a floor belonging to your organization.");
+
+    const category = await transaction.roomCategory.findFirst({
+      where: { id: categoryId, hostelId: floor.block.hostelId },
+      select: { id: true },
+    });
+    if (!category) fail(400, "Choose a room category for the selected hostel.");
+
+    const room = await transaction.room.create({
+      data: {
+        number,
+        capacity,
+        floorId: floor.id,
+        categoryId: category.id,
+        bedSpaces: {
+          create: Array.from({ length: capacity }, (_, index) => ({
+            code: bedSpaceCode(index),
+            pricePaisa,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    await writeAudit(
+      transaction,
+      admin,
+      "ROOM_CREATED",
+      "Room",
+      room.id,
+      { number, capacity, floorId, categoryId, pricePaisa }
+    );
+  });
+}
+
 function getStudentFields(body) {
   const firstName = typeof body.firstName === "string" ? body.firstName.trim() : "";
   const lastName = typeof body.lastName === "string" ? body.lastName.trim() : "";
@@ -713,6 +784,37 @@ async function removeBedSpace(admin, body) {
   });
 }
 
+async function updateRoomDetails(admin, body) {
+  if (!isValidId(body.roomId) || typeof body.description !== "string" || body.description.length > 1200) {
+    fail(400, "Provide valid room details.");
+  }
+
+  const description = body.description.trim() || null;
+  await prisma.$transaction(async (transaction) => {
+    const room = await transaction.room.findFirst({
+      where: {
+        id: body.roomId,
+        floor: { block: { hostel: { organizationId: admin.organizationId } } },
+      },
+      select: { id: true, description: true },
+    });
+    if (!room) fail(404, "Room not found.");
+
+    await transaction.room.update({
+      where: { id: room.id },
+      data: { description },
+    });
+    await writeAudit(
+      transaction,
+      admin,
+      "ROOM_DETAILS_UPDATED",
+      "Room",
+      room.id,
+      { from: room.description, to: description }
+    );
+  });
+}
+
 async function updateBedSpaceStatus(admin, body) {
   if (
     !isValidId(body.bedSpaceId) ||
@@ -918,12 +1020,14 @@ export async function POST(request) {
       return NextResponse.json({ error: "Enter a valid admin action." }, { status: 400 });
     }
 
-    if (body.action === "create-student") await createStudent(admin, body);
+    if (body.action === "create-room") await createRoom(admin, body);
+    else if (body.action === "create-student") await createStudent(admin, body);
     else if (body.action === "update-student") await updateStudent(admin, body);
     else if (body.action === "create-reservation") await createReservation(admin, body);
     else if (body.action === "assign-reservation") await assignReservation(admin, body);
     else if (body.action === "reservation-period") await updateReservationPeriod(admin, body);
     else if (body.action === "booking-status") await updateBookingStatus(admin, body);
+    else if (body.action === "update-room-details") await updateRoomDetails(admin, body);
     else if (body.action === "add-bed-space") await addBedSpace(admin, body);
     else if (body.action === "remove-bed-space") await removeBedSpace(admin, body);
     else if (body.action === "bed-space-status") await updateBedSpaceStatus(admin, body);
