@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,8 +12,10 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  Menu,
   Users,
   Wrench,
+  X,
 } from "lucide-react";
 
 const sections = [
@@ -160,12 +162,57 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   const [notice, setNotice] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuButtonRef = useRef(null);
+  const mobileMenuRef = useRef(null);
+  const mobileMenuWasOpen = useRef(false);
   const [studentEditor, setStudentEditor] = useState(null);
   const [roomEditorOpen, setRoomEditorOpen] = useState(false);
   const [roomFloorId, setRoomFloorId] = useState("");
   const [historyStudentId, setHistoryStudentId] = useState("");
   const [historyLoadingId, setHistoryLoadingId] = useState("");
   const [studentHistoryById, setStudentHistoryById] = useState({});
+
+  useEffect(() => {
+    if (!mobileMenuOpen) {
+      if (mobileMenuWasOpen.current) {
+        mobileMenuWasOpen.current = false;
+        if (window.matchMedia("(max-width: 620px)").matches) {
+          mobileMenuButtonRef.current?.focus();
+        }
+      }
+      return undefined;
+    }
+
+    mobileMenuWasOpen.current = true;
+    function closeOnEscape(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+      }
+    }
+
+    const mobileQuery = window.matchMedia("(max-width: 620px)");
+    function closeWhenDesktop(event) {
+      if (!event.matches) setMobileMenuOpen(false);
+    }
+
+    const originalOverflow = document.body.style.overflow;
+    const focusFrame = window.requestAnimationFrame(() => {
+      const activeItem = mobileMenuRef.current?.querySelector('[aria-current="page"]');
+      (activeItem ?? mobileMenuRef.current?.querySelector("button"))?.focus();
+    });
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", closeOnEscape);
+    mobileQuery.addEventListener("change", closeWhenDesktop);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = originalOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+      mobileQuery.removeEventListener("change", closeWhenDesktop);
+    };
+  }, [mobileMenuOpen]);
   const currentYear = new Date().getFullYear();
   const academicYearOptions = Array.from({ length: 10 }, (_, index) => {
     const startYear = currentYear - 2 + index;
@@ -195,7 +242,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         params.set("includeStudents", "1");
       }
       const query = `?${params.toString()}`;
-      const response = await fetch(`/api/admin/overview${query}`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/overview${query}`, { cache: "default" });
       const result = await response.json();
       if (!response.ok) {
         setError(result.error || "Could not load the admin dashboard.");
@@ -224,6 +271,16 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       setRefreshing(false);
     }
   }, [selectedPeriodId, section, loadedSections]);
+
+  function selectSection(id) {
+    setMobileMenuOpen(false);
+    if (section === id) return;
+
+    setSection(id);
+    if (!loadedSections.has(id)) {
+      loadDashboard(selectedPeriodId, id, false);
+    }
+  }
 
   async function runAction(action, key) {
     setBusyAction(key);
@@ -348,24 +405,76 @@ export default function AdminDashboard({ initialData, initialError = "", initial
 
   return (
     <main className="dashboard-page admin-dashboard">
+      {mobileMenuOpen && (
+        <button
+          className="admin-mobile-menu-backdrop"
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          aria-label="Close admin menu"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
       <aside className="dashboard-sidebar admin-sidebar">
         <Link href="/" className="brand">
           <span className="brand-mark"><Building2 size={20} /></span>
           <span>Hostel<span>Sync</span></span>
         </Link>
+        <button
+          className="admin-mobile-menu-button"
+          type="button"
+          ref={mobileMenuButtonRef}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="admin-mobile-menu"
+          aria-label={`${mobileMenuOpen ? "Close" : "Open"} admin menu. Current section: ${pageTitle}`}
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
+        {mobileMenuOpen && (
+          <nav
+            id="admin-mobile-menu"
+            ref={mobileMenuRef}
+            className="admin-mobile-menu"
+            aria-label="Admin dashboard menu"
+          >
+            <div className="admin-mobile-menu-heading">
+              <span>Admin sections</span>
+              <small>Choose a page</small>
+            </div>
+            {sections.map(({ id, label, icon: Icon }) => (
+              <button
+                className={section === id ? "active" : ""}
+                type="button"
+                key={id}
+                aria-current={section === id ? "page" : undefined}
+                onClick={() => selectSection(id)}
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </button>
+            ))}
+            <button
+              className="admin-mobile-menu-signout"
+              type="button"
+              onClick={signOut}
+              disabled={signingOut}
+            >
+              <LogOut size={18} />
+              <span>{signingOut ? "Signing out…" : "Sign out"}</span>
+            </button>
+          </nav>
+        )}
         <nav className="sidebar-nav" aria-label="Admin dashboard sections">
           {sections.map(({ id, label, icon: Icon }) => (
             <button
               className={section === id ? "active" : ""}
               type="button"
               key={id}
+              aria-label={label}
               aria-current={section === id ? "page" : undefined}
-              onClick={() => {
-                setSection(id);
-                if (!loadedSections.has(id)) {
-                  loadDashboard(selectedPeriodId, id, false);
-                }
-              }}
+              title={label}
+              onClick={() => selectSection(id)}
             >
               <Icon size={18} /><span>{label}</span>
             </button>
@@ -377,13 +486,22 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         </button>
       </aside>
 
-      <section className="dashboard-main">
+      <section className="dashboard-main" inert={mobileMenuOpen}>
         <header className="dashboard-top">
           <div>
             <h1>{section === "overview" && data ? `Welcome, ${data.admin.firstName}` : pageTitle}</h1>
             <p>{data ? `${data.organizationName} · Hostel administration${data.selectedPeriodName ? ` · ${data.selectedPeriodName}` : ""}` : "Hostel administration"}</p>
           </div>
           <div className="admin-header-actions">
+            <button
+              className="admin-mobile-signout"
+              type="button"
+              onClick={signOut}
+              disabled={signingOut}
+            >
+              <LogOut size={16} aria-hidden="true" />
+              <span>{signingOut ? "Signing out…" : "Sign out"}</span>
+            </button>
             {data?.periods.length > 0 && (
               <label className="admin-period-picker">
                 <span>Accommodation period</span>
@@ -414,7 +532,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             <strong>{errorStatus === 401 ? "Sign-in required" : errorStatus === 403 ? "Administrator access required" : "Dashboard unavailable"}</strong>
             <p>{error}</p>
             {(errorStatus === 401 || errorStatus === 403) && <Link href="/login?next=%2Fdashboard">Go to sign in</Link>}
-            {errorStatus === 503 && <p>Configure the database and grant your account the ADMIN organization role to use this dashboard.</p>}
+            {errorStatus === 503 && <p>Check the database connection or retry the action after a moment.</p>}
           </div>
         )}
         {notice && <p className="admin-notice" role="status">{notice}</p>}
@@ -865,22 +983,23 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                         <td>{date(period.endsAt)}</td>
                         <td><Status value={period.status} /></td>
                         <td>
-                          <button
-                            className="admin-link-button"
-                            type="button"
-                            disabled={busyAction === period.id || period.status === "ACTIVE"}
-                            onClick={() => runAction({ action: "period-status", periodId: period.id, status: "ACTIVE" }, period.id)}
-                          >
-                            Activate
-                          </button>
-                          {period.status === "ACTIVE" && (
+                          {period.status === "ACTIVE" ? (
                             <button
-                              className="admin-link-button admin-danger-link"
+                              className="admin-period-action admin-period-action-deactivate"
                               type="button"
                               disabled={busyAction === period.id}
                               onClick={() => runAction({ action: "period-status", periodId: period.id, status: "INACTIVE" }, period.id)}
                             >
                               Deactivate
+                            </button>
+                          ) : (
+                            <button
+                              className="admin-period-action admin-period-action-activate"
+                              type="button"
+                              disabled={busyAction === period.id}
+                              onClick={() => runAction({ action: "period-status", periodId: period.id, status: "ACTIVE" }, period.id)}
+                            >
+                              Activate
                             </button>
                           )}
                         </td>

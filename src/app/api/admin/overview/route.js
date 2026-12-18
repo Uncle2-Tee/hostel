@@ -28,16 +28,33 @@ export async function GET(request) {
 
     const includeSummary = section === "overview" || searchParams.get("summary") === "1";
     const includeStudents = section === "bookings" && searchParams.get("includeStudents") === "1";
-    await expireReservations();
     const [summary, sectionData] = await Promise.all([
       includeSummary ? getAdminDashboardData(admin, periodId) : Promise.resolve({}),
       getAdminDashboardSectionData(admin, periodId, section, includeStudents),
     ]);
     return NextResponse.json({ ...summary, ...sectionData }, {
-      headers: { "Cache-Control": "no-store" },
+      headers: { "Cache-Control": "private, max-age=5, stale-while-revalidate=15" },
     });
   } catch (error) {
     console.error("Could not load admin dashboard:", error);
+    const code =
+      typeof error?.code === "string"
+        ? error.code
+        : typeof error?.errorCode === "string"
+          ? error.errorCode
+          : null;
+    if (code === "P2021" || code === "P2022") {
+      return NextResponse.json(
+        { error: "The database schema is outdated. Deploy pending migrations and try again." },
+        { status: 503 }
+      );
+    }
+    if (code === "P1001" || code === "P1002" || code === "P2024") {
+      return NextResponse.json(
+        { error: "The database is busy or unreachable. Wait a moment and retry." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: "Could not load admin data." }, { status: 503 });
   }
 }

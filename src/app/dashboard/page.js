@@ -24,6 +24,12 @@ function DashboardLoading() {
             </span>
           ))}
         </nav>
+        <div className="admin-mobile-menu-button admin-mobile-menu-button-loading" aria-hidden="true">
+          <span className="admin-mobile-current">
+            <span className="admin-skeleton admin-skeleton-nav-icon" />
+            <span>Loading dashboard</span>
+          </span>
+        </div>
         <span className="admin-sign-out admin-sign-out-loading">
           <LogOut size={18} aria-hidden="true" />
           <span>Sign out</span>

@@ -93,8 +93,6 @@ function getBookings(organizationId, periodId, take) {
       id: true,
       reference: true,
       status: true,
-      customerName: true,
-      customerPhone: true,
       amountMinor: true,
       currency: true,
       expiresAt: true,
@@ -223,6 +221,8 @@ async function getPayments(organizationId, periodId) {
       id: true,
       reference: true,
       status: true,
+      customerName: true,
+      customerPhone: true,
       amountMinor: true,
       currency: true,
       createdAt: true,
@@ -369,12 +369,19 @@ async function getDashboardCounts(organizationId, requestedPeriodId) {
       (
         SELECT COUNT(*)::int
         FROM "MaintenanceRequest" mr
-        INNER JOIN "Room" r ON r."id" = mr."roomId"
-        INNER JOIN "Floor" f ON f."id" = r."floorId"
-        INNER JOIN "Block" bl ON bl."id" = f."blockId"
-        INNER JOIN "Hostel" h ON h."id" = bl."hostelId"
-        WHERE h."organizationId" = ${organizationId}
-          AND mr."status" NOT IN ('RESOLVED', 'CLOSED')
+        WHERE mr."status" NOT IN ('RESOLVED', 'CLOSED')
+          AND (
+            mr."roomId" IS NULL
+            OR EXISTS (
+              SELECT 1
+              FROM "Room" r
+              INNER JOIN "Floor" f ON f."id" = r."floorId"
+              INNER JOIN "Block" bl ON bl."id" = f."blockId"
+              INNER JOIN "Hostel" h ON h."id" = bl."hostelId"
+              WHERE r."id" = mr."roomId"
+                AND h."organizationId" = ${organizationId}
+            )
+          )
       ) AS "openMaintenance"
   `;
 

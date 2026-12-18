@@ -1076,6 +1076,12 @@ export async function POST(request) {
     if (error?.code === "P2021" || error?.code === "P2022") {
       return NextResponse.json({ error: "The database schema is outdated. Deploy pending migrations and try again." }, { status: 503 });
     }
+    if (error?.code === "P2028") {
+      return NextResponse.json({ error: "The admin action timed out. Refresh and try again." }, { status: 503 });
+    }
+    if (error?.code === "P2024") {
+      return NextResponse.json({ error: "The database is busy. Wait a moment and try again." }, { status: 503 });
+    }
     console.error("Admin action failed:", error);
     return NextResponse.json({ error: "Could not complete the admin action." }, { status: 503 });
   }
