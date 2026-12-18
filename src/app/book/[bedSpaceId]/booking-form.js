@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { BookingPageSkeleton } from "@/components/page-skeletons";
 import {
   fetchRoomAvailability,
   getCachedRoomAvailability,
@@ -98,8 +99,8 @@ export default function BookingForm({ bedSpaceId }) {
         },
         body: JSON.stringify({
           bedSpaceId,
+          name: form.get("name"),
           phone: form.get("phone"),
-          studentNumber: form.get("studentNumber"),
         }),
       });
       const result = await response.json();
@@ -117,7 +118,7 @@ export default function BookingForm({ bedSpaceId }) {
   }
 
   if (loading) {
-    return <main className="booking-page"><div className="booking-content">Loading room…</div></main>;
+    return <BookingPageSkeleton />;
   }
 
   if (!listing || loadError) {
@@ -183,6 +184,17 @@ export default function BookingForm({ bedSpaceId }) {
                 <span className="section-kicker">Reserve your space</span>
                 <h2>Confirm reservation</h2>
                 <p>Your room will be held for 48 hours. You can pay securely with Paystack now or later.</p>
+              <label htmlFor="name">Full name</label>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                minLength={2}
+                maxLength={161}
+                required
+                placeholder="Enter your full name"
+              />
                 <label htmlFor="phone">Phone number</label>
                 <input
                   id="phone"
@@ -193,19 +205,11 @@ export default function BookingForm({ bedSpaceId }) {
                   required
                   placeholder="e.g. 024 123 4567"
                 />
-                <label htmlFor="student-number">Student index number</label>
-                <input
-                  id="student-number"
-                  name="studentNumber"
-                  maxLength={80}
-                  required
-                  placeholder="e.g. Dxxxxxxxxx"
-                />
                 {message && <p className="booking-message" role="alert">{message}</p>}
                 <button className="btn btn-primary" type="submit" disabled={submitting}>
                   {submitting ? "Reserving…" : "Confirm reservation"}
                 </button>
-                <p className="booking-note">You’ll need to sign in and provide your phone number and student index number to reserve.</p>
+              <p className="booking-note">You’ll need to sign in and provide your name and phone number to reserve.</p>
               </form>
             )}
           </section>

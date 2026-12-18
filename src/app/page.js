@@ -3,6 +3,7 @@ import Image from "next/image";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 import AvailableRoomCount from "@/components/available-room-count";
+import { rooms } from "@/data/hostels";
 import {
   ArrowRight,
   MapPin,
@@ -11,6 +12,10 @@ import {
 } from "lucide-react";
 
 export default function Home() {
+  const initialAvailableRoomCount = new Set(
+    rooms.filter((room) => room.status === "available").map((room) => room.roomId)
+  ).size;
+
   return (
     <>
     <main>
@@ -59,7 +64,7 @@ export default function Home() {
               <span className="live-dot" />
               <span>Live availability</span>
             </div>
-            <AvailableRoomCount />
+            <AvailableRoomCount initialCount={initialAvailableRoomCount} />
             <div className="availability-status">
               <span><i className="status-dot green" />Available</span>
               <span><i className="status-dot yellow" />Reserved</span>

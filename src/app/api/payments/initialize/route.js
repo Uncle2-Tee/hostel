@@ -36,14 +36,22 @@ export async function POST(request) {
 
   const bookingReference = body.bookingReference;
   const bedSpaceId = body.bedSpaceId;
+  const customerName = typeof body.name === "string" ? body.name.trim() : "";
+  const customerPhone = typeof body.phone === "string" ? body.phone.trim() : "";
   const hasBookingReference = typeof bookingReference === "string" && bookingReference.length > 0;
   if (
+    customerName.length < 2 ||
+    customerName.length > 161 ||
+    customerPhone.length < 7 ||
+    customerPhone.length > 40 ||
+    !/^[+0-9(). -]+$/.test(customerPhone) ||
+    customerPhone.replace(/\D/g, "").length < 7 ||
     (hasBookingReference &&
       (bookingReference.length > 80 || !/^[a-zA-Z0-9-]+$/.test(bookingReference))) ||
     (!hasBookingReference &&
       (typeof bedSpaceId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(bedSpaceId)))
   ) {
-    return NextResponse.json({ error: "Enter a valid booking reference." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a valid name, phone number, and booking details." }, { status: 400 });
   }
 
   let payment;
@@ -59,6 +67,7 @@ export async function POST(request) {
           },
       select: {
         id: true,
+        studentId: true,
         status: true,
         expiresAt: true,
         amountMinor: true,
@@ -84,6 +93,14 @@ export async function POST(request) {
       return NextResponse.json({ error: "The reservation amount is invalid." }, { status: 409 });
     }
 
+    const nameParts = customerName.split(/\s+/);
+    const firstName = nameParts.shift();
+    const lastName = nameParts.join(" ") || firstName;
+    await prisma.user.update({
+      where: { id: booking.studentId },
+      data: { firstName, lastName, phone: customerPhone },
+    });
+
     payment = await prisma.$transaction(
       async (transaction) => {
         await transaction.$queryRaw`
@@ -94,6 +111,10 @@ export async function POST(request) {
           orderBy: { createdAt: "desc" },
         });
         if (existing?.providerReference) {
+          await transaction.payment.update({
+            where: { id: existing.id },
+            data: { customerName, customerPhone },
+          });
           return {
             accessCode: existing.providerReference,
           };
@@ -114,6 +135,8 @@ export async function POST(request) {
           data: {
             bookingId: booking.id,
             reference: paymentReference(),
+            customerName,
+            customerPhone,
             amountMinor: booking.amountMinor,
             currency: booking.currency,
           },

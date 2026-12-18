@@ -16,6 +16,7 @@ Open `http://localhost:3000`.
 - `/` — public accommodation discovery
 - `/rooms` — searchable rooms and bed spaces
 - `/login` — sign-in entry point
+- `/student` — student maintenance requests and request history
 - `/dashboard` — hostel administrator overview
 
 ## Configuration
@@ -25,6 +26,8 @@ Copy `.env.example` to `.env.local` and configure external services before enabl
 Room photos use Supabase Storage. Create a **public** bucket named `room-images`, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. Keep the service-role key server-only; never use a `NEXT_PUBLIC_` prefix. `SUPABASE_STORAGE_BUCKET` can override the default bucket name. Room uploads accept JPEG, PNG, and WebP files up to 4 MB, with up to 10 photos per room. Rebuild/restart Next.js after setting `SUPABASE_URL` so the image host is allowed by `next/image`.
 
 Payments use Paystack InlineJS in an in-app checkout popup. Set `PAYSTACK_SECRET_KEY` in `.env.local` and keep it server-only. Payment success is verified by the server before confirmation, and the Paystack webhook should be configured to `https://<your-domain>/api/payments/webhook`.
+
+Password recovery sends a single-use six-digit code through an SMTP server you operate. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (`true` for implicit TLS, `false` for STARTTLS), `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`; `SMTP_FROM_NAME` is optional. Set `PASSWORD_RESET_SECRET` to a private random value of at least 32 characters. Keep all of these values server-only and never use a `NEXT_PUBLIC_` prefix. Codes expire after 10 minutes, allow five attempts, and can be requested once per minute. A successful reset signs the account out of existing sessions.
 
 ## Database setup
 
@@ -36,6 +39,8 @@ npm run db:migrate
 npm run db:seed
 ```
 
+For an existing deployment, run `npm run db:migrate` to apply new migrations before enabling password recovery or student maintenance requests.
+
 The seed command creates Golden Heights, four sample rooms with nine bed spaces (including one four-person room and one three-person room), and a 2026/27 accommodation period. Room cards show available bed spaces out of each room's capacity; reserved and paid bed spaces are excluded. The seed only creates missing bed spaces and does not overwrite existing bookings or bed-space statuses.
 
 Student accounts and reservations require the database. Reservations are held for 48 hours and released by the configured Vercel Cron job. Set `CRON_SECRET` for scheduled expiry.
@@ -44,7 +49,7 @@ Student accounts and reservations require the database. Reservations are held fo
 
 The `/dashboard` route is protected by an approved organization membership with the exact role `ADMIN`. Public registration never grants administrator access. Configure the server-side `ADMIN_USERNAME` and `ADMIN_PASSWORD` values in `.env`; a successful sign-in with those credentials provisions the administrator in the first approved organization. Keep these values private and do not expose them through `NEXT_PUBLIC_*` variables.
 
-The dashboard can filter booking, student, and payment statistics by accommodation period; create rooms with their bed spaces and manage room inventory; add/edit students, reset passwords, change account status, and inspect booking history; and create, confirm, cancel, or reassign reservations. Period changes and booking changes are checked against active reservations and recorded payments. Admin actions are recorded in the audit log. Successful Paystack payments are verified and recorded in the payment dashboard.
+The dashboard can filter booking, student, and payment statistics by accommodation period; create rooms with their bed spaces and manage room inventory; add/edit students, reset passwords, change account status, and inspect booking history; create, confirm, cancel, or reassign reservations; and review student maintenance requests and update their status. Students with a current paid room allocation can submit requests from `/student`. Period changes and booking changes are checked against active reservations and recorded payments. Admin actions are recorded in the audit log. Successful Paystack payments are verified and recorded in the payment dashboard.
 
 ## Validation
 

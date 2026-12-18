@@ -11,7 +11,7 @@ import {
   ClipboardList,
   CreditCard,
   LayoutDashboard,
-  RefreshCw,
+  LogOut,
   Users,
   Wrench,
 } from "lucide-react";
@@ -31,6 +31,19 @@ const money = (minorUnits) =>
 
 const date = (value) =>
   value ? new Intl.DateTimeFormat("en-GH", { dateStyle: "medium" }).format(new Date(value)) : "—";
+
+const dateTime = (value) =>
+  value
+    ? new Intl.DateTimeFormat("en-GH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+    : "—";
+
+const reservationExpiry = (value) =>
+  value
+    ? `Unpaid hold expires ${new Intl.DateTimeFormat("en-GH", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(value))}`
+    : "";
 
 function statusLabel(status) {
   return status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -55,6 +68,86 @@ function DataTable({ children, headings }) {
   );
 }
 
+const sectionSkeletons = {
+  rooms: {
+    title: "Rooms and bed spaces",
+    description: "Manage availability and maintenance holds.",
+    kind: "rooms",
+    action: "Add room",
+  },
+  students: {
+    title: "Current residents",
+    description: "Students with a paid booking and an active hostel allocation.",
+    headings: ["Student", "Index number", "Room / bed", "Period", "Payment", "Staying since", "Account", "Actions"],
+  },
+  bookings: {
+    title: "Bookings and reservations",
+    description: "View active student reservations and confirmed bookings.",
+    headings: ["Reference", "Student", "Room", "Period", "Amount", "Status"],
+  },
+  payments: {
+    title: "Payment records",
+    description: "Payment processing is not enabled; this view reports recorded transactions only.",
+    headings: ["Payment reference", "Student", "Room", "Amount", "Status", "Date & time"],
+  },
+  maintenance: {
+    title: "Maintenance requests",
+    description: "Track repair requests through to resolution.",
+    headings: ["Request", "Student", "Room", "Priority", "Status", "Update status"],
+  },
+};
+
+function AdminSectionSkeleton({ section }) {
+  const sectionData = sectionSkeletons[section];
+  if (!sectionData) return null;
+
+  return (
+    <section className="panel admin-section" aria-busy="true" aria-labelledby="admin-section-skeleton-title">
+      <div className="admin-section-heading">
+        <div>
+          <h2 id="admin-section-skeleton-title">{sectionData.title}</h2>
+          <p>{sectionData.description}</p>
+        </div>
+        {sectionData.action && <span className="admin-skeleton admin-data-skeleton-button" aria-hidden="true" />}
+      </div>
+      {sectionData.kind === "rooms" ? (
+        <div className="admin-room-grid" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <article className="admin-room-card admin-room-skeleton" key={index}>
+              <span className="admin-skeleton admin-room-skeleton-title" />
+              <span className="admin-skeleton admin-room-skeleton-detail" />
+              <span className="admin-skeleton admin-room-skeleton-detail" />
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="admin-table-wrap" aria-hidden="true">
+          <table className="admin-table">
+            <thead>
+              <tr>{sectionData.headings.map((heading) => <th key={heading}>{heading}</th>)}</tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 5 }, (_, rowIndex) => (
+                <tr key={rowIndex}>
+                  {sectionData.headings.map((heading, columnIndex) => (
+                    <td key={heading}>
+                      <span
+                        className="admin-skeleton admin-data-skeleton-line"
+                        style={{ width: `${58 + ((rowIndex + columnIndex) % 3) * 14}%` }}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <span className="admin-loading-status" role="status">Loading {sectionData.title}</span>
+    </section>
+  );
+}
+
 export default function AdminDashboard({ initialData, initialError = "", initialErrorStatus = 0 }) {
   const router = useRouter();
   const [section, setSection] = useState("overview");
@@ -70,10 +163,21 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   const [studentEditor, setStudentEditor] = useState(null);
   const [roomEditorOpen, setRoomEditorOpen] = useState(false);
   const [roomFloorId, setRoomFloorId] = useState("");
-  const [bookingEditorOpen, setBookingEditorOpen] = useState(false);
   const [historyStudentId, setHistoryStudentId] = useState("");
   const [historyLoadingId, setHistoryLoadingId] = useState("");
   const [studentHistoryById, setStudentHistoryById] = useState({});
+  const currentYear = new Date().getFullYear();
+  const academicYearOptions = Array.from({ length: 10 }, (_, index) => {
+    const startYear = currentYear - 2 + index;
+    const endYear = startYear + 1;
+    return {
+      value: `${startYear}/${String(endYear).slice(-2)}`,
+      label: `${startYear}/${String(endYear).slice(-2)} Academic Year`,
+    };
+  });
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState(
+    `${currentYear}/${String(currentYear + 1).slice(-2)}`
+  );
 
   const loadDashboard = useCallback(async (
     periodId = selectedPeriodId,
@@ -133,13 +237,18 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         body: JSON.stringify(action),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "The admin action could not be completed.");
+      if (!response.ok) {
+        const actionError = new Error(result.error || "The admin action could not be completed.");
+        actionError.status = response.status;
+        throw actionError;
+      }
       setNotice(result.message);
       setStudentHistoryById({});
       await loadDashboard();
       return true;
     } catch (actionError) {
       setError(actionError.message);
+      setErrorStatus(actionError.status ?? 503);
       return false;
     } finally {
       setBusyAction("");
@@ -166,26 +275,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       "room-form"
     );
     if (success) setRoomEditorOpen(false);
-  }
-
-  async function submitReservation(event) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const success = await runAction(
-      { ...Object.fromEntries(formData.entries()), action: "create-reservation" },
-      "booking-form"
-    );
-    if (success) setBookingEditorOpen(false);
-  }
-
-  async function submitRoomDetails(event, roomId) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    await runAction({
-      action: "update-room-details",
-      roomId,
-      description: formData.get("description"),
-    }, `${roomId}:details`);
   }
 
   async function uploadRoomImage(event, roomId) {
@@ -256,16 +345,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
 
   const pageTitle = sections.find((item) => item.id === section)?.label ?? "Overview";
   const stats = data?.stats;
-  const assignableBedSpaces = data?.rooms.flatMap((room) =>
-    room.operationalStatus === "ACTIVE"
-      ? room.bedSpaces
-          .filter((bed) => bed.status === "AVAILABLE")
-          .map((bed) => ({ ...bed, roomNumber: room.number }))
-      : []
-  ) ?? [];
-  const assignablePeriods = data?.periods.filter(
-    (period) => period.status === "ACTIVE" && new Date(period.endsAt) > new Date()
-  ) ?? [];
 
   return (
     <main className="dashboard-page admin-dashboard">
@@ -292,6 +371,10 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             </button>
           ))}
         </nav>
+        <button className="admin-sign-out" type="button" onClick={signOut} disabled={signingOut}>
+          <LogOut size={18} aria-hidden="true" />
+          <span>{signingOut ? "Signing out…" : "Sign out"}</span>
+        </button>
       </aside>
 
       <section className="dashboard-main">
@@ -323,18 +406,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                 </select>
               </label>
             )}
-            <button
-              className="btn btn-ghost admin-refresh"
-              type="button"
-              onClick={loadDashboard}
-              disabled={refreshing}
-            >
-              <RefreshCw size={16} className={refreshing ? "admin-spinning" : ""} />
-              <span>Refresh</span>
-            </button>
-            <button className="btn btn-ghost admin-sign-out" type="button" onClick={signOut} disabled={signingOut}>
-              {signingOut ? "Signing out…" : "Sign out"}
-            </button>
           </div>
         </header>
 
@@ -419,53 +490,12 @@ export default function AdminDashboard({ initialData, initialError = "", initial
           </div>
         )}
 
-        {bookingEditorOpen && (
-          <div className="admin-modal-backdrop">
-            <form className="admin-modal admin-modal-compact" role="dialog" aria-modal="true" aria-labelledby="booking-modal-title" onSubmit={submitReservation}>
-              <h2 id="booking-modal-title">Create reservation</h2>
-              <p>Creates a 48-hour reservation for an active student and available bed space.</p>
-              <label>Student
-                <select name="userId" autoFocus required defaultValue="">
-                  <option value="" disabled>Select a student</option>
-                  {data.students.filter((student) => student.status === "ACTIVE").map((student) => (
-                    <option key={student.id} value={student.id}>{student.firstName} {student.lastName} · {student.student.studentNumber}</option>
-                  ))}
-                </select>
-              </label>
-              <label>Accommodation period
-                <select
-                  name="periodId"
-                  required
-                  defaultValue={assignablePeriods.find((period) => period.id === selectedPeriodId)?.id ?? assignablePeriods[0]?.id ?? ""}
-                >
-                  {assignablePeriods.length ? assignablePeriods.map((period) => (
-                    <option key={period.id} value={period.id}>{period.name}</option>
-                  )) : <option value="" disabled>No active periods</option>}
-                </select>
-              </label>
-              <label>Available bed space
-                <select name="bedSpaceId" required defaultValue="">
-                  <option value="" disabled>Select a bed space</option>
-                  {assignableBedSpaces.map((bed) => (
-                    <option key={bed.id} value={bed.id}>Room {bed.roomNumber} · Bed {bed.code} · {money(bed.pricePaisa)}</option>
-                  ))}
-                </select>
-              </label>
-              {error && <p className="admin-modal-error" role="alert">{error}</p>}
-              <div className="admin-modal-actions">
-                <button className="btn btn-ghost" type="button" onClick={() => setBookingEditorOpen(false)}>Cancel</button>
-                <button className="btn btn-primary" type="submit" disabled={busyAction === "booking-form" || !assignablePeriods.length || !assignableBedSpaces.length || !data.students.some((student) => student.status === "ACTIVE")}>
-                  {busyAction === "booking-form" ? "Creating…" : "Create reservation"}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
         {data && !loadedSections.has(section) ? (
-          <div className="admin-loading">
-            {refreshing ? `Loading ${pageTitle.toLowerCase()}…` : `${pageTitle} data is not available.`}
-          </div>
+          refreshing ? <AdminSectionSkeleton section={section} /> : (
+            <section className="panel admin-section">
+              <EmptyState>{pageTitle} data is not available.</EmptyState>
+            </section>
+          )
         ) : data ? (
           <>
             {section === "overview" && (
@@ -518,30 +548,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                               Add bed
                             </button>
                           </div>
-                          <form
-                            className="admin-room-details"
-                            onSubmit={(event) => submitRoomDetails(event, room.id)}
-                          >
-                            <label htmlFor={`room-description-${room.id}`}>Description</label>
-                            <textarea
-                              id={`room-description-${room.id}`}
-                              name="description"
-                              defaultValue={room.description ?? ""}
-                              maxLength={1200}
-                              rows={3}
-                              placeholder="Describe the room, amenities, and other useful details."
-                            />
-                            <div className="admin-room-details-footer">
-                              <small>Shown with the room on the public listing.</small>
-                              <button
-                                className="btn btn-ghost"
-                                type="submit"
-                                disabled={busyAction === `${room.id}:details`}
-                              >
-                                {busyAction === `${room.id}:details` ? "Saving…" : "Save details"}
-                              </button>
-                            </div>
-                          </form>
                           <div className="admin-room-photos">
                             <div className="admin-room-photos-heading">
                               <strong>Room photos</strong>
@@ -736,11 +742,10 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             {section === "bookings" && (
               <section className="panel admin-section">
                 <div className="admin-section-heading">
-                  <div><h2>Bookings and reservations</h2><p>Create, confirm, cancel, or reassign active reservations.</p></div>
-                  <button className="btn btn-primary" type="button" onClick={() => setBookingEditorOpen(true)}>Create reservation</button>
+                  <div><h2>Bookings and reservations</h2><p>View active student reservations and confirmed bookings.</p></div>
                 </div>
                 {data.bookings.length ? (
-                  <DataTable headings={["Reference", "Student", "Room", "Period", "Amount", "Status", "Manage reservation"]}>
+                  <DataTable headings={["Reference", "Student", "Room", "Period", "Amount", "Status"]}>
                     {data.bookings.map((booking) => (
                       <tr key={booking.id}>
                         <td>{booking.reference}</td>
@@ -748,87 +753,16 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                         <td>Room {booking.bedSpace.room.number} · Bed {booking.bedSpace.code}</td>
                         <td>{booking.period.name}</td>
                         <td>{money(booking.amountMinor)}</td>
-                        <td><Status value={booking.status} /></td>
                         <td>
-                          {["RESERVED", "CONFIRMED"].includes(booking.status) ? (
-                            <div className="admin-booking-actions">
-                              {booking.status === "RESERVED" && (
-                                <button
-                                  className="admin-link-button"
-                                  type="button"
-                                  disabled={busyAction === booking.id}
-                                  onClick={() => runAction({ action: "booking-status", bookingId: booking.id, status: "CONFIRMED" }, booking.id)}
-                                >
-                                  Confirm
-                                </button>
-                              )}
-                              <button
-                                className="admin-link-button admin-danger-link"
-                                type="button"
-                                disabled={busyAction === booking.id}
-                                onClick={() => {
-                                  if (window.confirm(`Cancel reservation ${booking.reference}?`)) {
-                                    runAction({ action: "booking-status", bookingId: booking.id, status: "CANCELLED" }, booking.id);
-                                  }
-                                }}
-                              >
-                                Cancel
-                              </button>
-                              <select
-                                aria-label={`Change period for reservation ${booking.reference}`}
-                                defaultValue={booking.accommodationPeriodId}
-                                disabled={busyAction === booking.id}
-                                onChange={(event) => {
-                                  const periodId = event.currentTarget.value;
-                                  if (
-                                    periodId !== booking.accommodationPeriodId &&
-                                    window.confirm(`Move reservation ${booking.reference} to ${data.periods.find((period) => period.id === periodId)?.name ?? "the selected period"}?`)
-                                  ) {
-                                    runAction({ action: "reservation-period", bookingId: booking.id, periodId }, booking.id);
-                                  }
-                                  event.currentTarget.value = booking.accommodationPeriodId;
-                                }}
-                              >
-                                <option value={booking.accommodationPeriodId}>{booking.period.name}</option>
-                                {assignablePeriods
-                                  .filter((period) => period.id !== booking.accommodationPeriodId)
-                                  .map((period) => (
-                                    <option key={period.id} value={period.id}>{period.name}</option>
-                                  ))}
-                              </select>
-                              <select
-                                aria-label={`Assign a different bed for booking ${booking.reference}`}
-                                defaultValue=""
-                                disabled={busyAction === booking.id || assignableBedSpaces.length === 0}
-                                onChange={(event) => {
-                                  const bedSpaceId = event.target.value;
-                                  if (bedSpaceId) {
-                                    const targetBed = assignableBedSpaces.find((bed) => bed.id === bedSpaceId);
-                                    if (
-                                      window.confirm(
-                                        `Reassign reservation ${booking.reference} to Room ${targetBed?.roomNumber}, Bed ${targetBed?.code}?`
-                                      )
-                                    ) {
-                                      runAction({ action: "assign-reservation", bookingId: booking.id, bedSpaceId }, booking.id);
-                                    }
-                                    event.target.value = "";
-                                  }
-                                }}
-                              >
-                                <option value="">Reassign bed…</option>
-                                {assignableBedSpaces
-                                  .filter((bed) => bed.id !== booking.bedSpace.id)
-                                  .map((bed) => (
-                                    <option key={bed.id} value={bed.id}>Room {bed.roomNumber} · Bed {bed.code}</option>
-                                  ))}
-                              </select>
-                            </div>
-                          ) : "—"}
+                          <Status value={booking.status} />
+                          {booking.status === "RESERVED" && booking.expiresAt && (
+                            <small className="admin-table-detail">{reservationExpiry(booking.expiresAt)}</small>
+                          )}
                         </td>
                       </tr>
                     ))}
                   </DataTable>
-                ) : <EmptyState>No bookings have been made yet.</EmptyState>}
+                ) : <EmptyState>No active booked rooms.</EmptyState>}
               </section>
             )}
 
@@ -836,16 +770,15 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               <section className="panel admin-section">
                 <div className="admin-section-heading"><h2>Payment records</h2><p>Payment processing is not enabled; this view reports recorded transactions only.</p></div>
                 {data.payments.length ? (
-                  <DataTable headings={["Payment reference", "Booking", "Student", "Room", "Amount", "Status", "Date"]}>
+                  <DataTable headings={["Payment reference", "Student", "Room", "Amount", "Status", "Date & time"]}>
                     {data.payments.map((payment) => (
                       <tr key={payment.id}>
                         <td>{payment.reference}</td>
-                        <td>{payment.booking.reference}</td>
-                        <td>{payment.booking.student.firstName} {payment.booking.student.lastName}</td>
+                        <td>{payment.customerName || `${payment.booking.student.firstName} ${payment.booking.student.lastName}`}</td>
                         <td>Room {payment.booking.bedSpace.room.number}</td>
                         <td>{money(payment.amountMinor)}</td>
                         <td><Status value={payment.status} /></td>
-                        <td>{date(payment.createdAt)}</td>
+                        <td>{dateTime(payment.createdAt)}</td>
                       </tr>
                     ))}
                   </DataTable>
@@ -857,11 +790,12 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               <section className="panel admin-section">
                 <div className="admin-section-heading"><h2>Maintenance requests</h2><p>Track repair requests through to resolution.</p></div>
                 {data.maintenanceRequests.length ? (
-                  <DataTable headings={["Request", "Room", "Priority", "Status", "Update status"]}>
+                  <DataTable headings={["Request", "Submitted by", "Room", "Priority", "Status", "Update status"]}>
                     {data.maintenanceRequests.map((request) => (
                       <tr key={request.id}>
                         <td><strong>{request.title}</strong><small className="admin-table-detail">{request.description}</small></td>
-                        <td>Room {request.room.number}</td>
+                        <td>{request.student ? `${request.student.firstName} ${request.student.lastName}` : "Public request"}</td>
+                        <td>{request.room?.number ? `Room ${request.room.number}` : "Not specified"}</td>
                         <td><Status value={request.priority} /></td>
                         <td><Status value={request.status} /></td>
                         <td>
@@ -889,7 +823,39 @@ export default function AdminDashboard({ initialData, initialError = "", initial
 
             {section === "periods" && (
               <section className="panel admin-section">
-                <div className="admin-section-heading"><h2>Accommodation periods</h2><p>Only one period can be active at a time.</p></div>
+                <div className="admin-section-heading">
+                  <div><h2>Accommodation periods</h2><p>Only one period can be active at a time.</p></div>
+                  <form
+                    className="admin-period-create"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      runAction({
+                        action: "create-period",
+                        academicYear: selectedAcademicYear,
+                      }, "period-create");
+                    }}
+                  >
+                    <label>
+                      <span>Academic year</span>
+                      <select
+                        value={selectedAcademicYear}
+                        onChange={(event) => setSelectedAcademicYear(event.target.value)}
+                        disabled={busyAction === "period-create"}
+                      >
+                        {academicYearOptions.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      disabled={busyAction === "period-create"}
+                    >
+                      {busyAction === "period-create" ? "Adding…" : "Add year"}
+                    </button>
+                  </form>
+                </div>
                 {data.periods.length ? (
                   <DataTable headings={["Period", "Starts", "Ends", "Status", "Action"]}>
                     {data.periods.map((period) => (

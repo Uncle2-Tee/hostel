@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { compareRoomNumbers } from "@/lib/room-order";
 
@@ -21,6 +22,8 @@ export async function GET() {
   }
 
   try {
+    const user = await getAuthenticatedUser();
+    const now = new Date();
     const rooms = await prisma.room.findMany({
       where: {
         operationalStatus: "ACTIVE",
@@ -28,7 +31,25 @@ export async function GET() {
       },
       include: {
         bedSpaces: {
-          select: { id: true, code: true, status: true, pricePaisa: true },
+          select: {
+            id: true,
+            code: true,
+            status: true,
+            pricePaisa: true,
+            ...(user
+              ? {
+                  bookings: {
+                    where: {
+                      studentId: user.id,
+                      status: "RESERVED",
+                      expiresAt: { gt: now },
+                    },
+                    select: { id: true },
+                    take: 1,
+                  },
+                }
+              : {}),
+          },
           orderBy: { code: "asc" },
         },
         category: true,
@@ -50,17 +71,24 @@ export async function GET() {
       compareRoomNumbers(left.number, right.number)
     );
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       rooms: sortedRooms.map((room) => {
         const hostel = room.floor.block.hostel;
         const availableBedSpaces = room.bedSpaces.filter(
           (bedSpace) => bedSpace.status === "AVAILABLE"
         );
         const representativeBedSpace = availableBedSpaces[0] ?? room.bedSpaces[0];
+        const userReservedBedSpace = user
+          ? room.bedSpaces.find(
+              (bedSpace) =>
+                bedSpace.status === "RESERVED" && bedSpace.bookings.length > 0
+            )
+          : null;
 
         return {
           id: room.id,
           bedSpaceId: availableBedSpaces[0]?.id ?? null,
+          myReservedBedSpaceId: userReservedBedSpace?.id ?? null,
           hostelId: hostel.id,
           hostelName: hostel.name,
           hostelLocation: `${hostel.address}, ${hostel.city}`,
@@ -81,6 +109,11 @@ export async function GET() {
         };
       }),
     });
+    response.headers.set(
+      "Cache-Control",
+      "private, max-age=5, stale-while-revalidate=15"
+    );
+    return response;
   } catch (error) {
     console.error("Could not load live room availability:", error);
     return NextResponse.json({ error: "Could not load live room availability." }, { status: 503 });

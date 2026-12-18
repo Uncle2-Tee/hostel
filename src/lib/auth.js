@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE = "hostelsync_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+export const SESSION_NON_REMEMBERED_MAX_AGE_SECONDS = 60 * 60 * 24;
 
 export function hashPassword(password) {
   const salt = randomBytes(16).toString("hex");

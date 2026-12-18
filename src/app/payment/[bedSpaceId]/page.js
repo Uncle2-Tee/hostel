@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BookingPageSkeleton } from "@/components/page-skeletons";
 import PaymentPage from "./payment-page";
 
 async function PaymentRoute({ params, searchParams }) {
@@ -14,7 +15,7 @@ async function PaymentRoute({ params, searchParams }) {
 
 export default function Page({ params, searchParams }) {
   return (
-    <Suspense fallback={<main className="booking-page"><div className="booking-content">Loading payment details…</div></main>}>
+    <Suspense fallback={<BookingPageSkeleton loadingLabel="Loading payment details" />}>
       <PaymentRoute params={params} searchParams={searchParams} />
     </Suspense>
   );

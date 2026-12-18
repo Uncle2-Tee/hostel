@@ -11,8 +11,8 @@ function countAvailableRooms(rooms) {
   return rooms.filter((room) => room.availableSpaces > 0).length;
 }
 
-export default function AvailableRoomCount() {
-  const [count, setCount] = useState(null);
+export default function AvailableRoomCount({ initialCount = null }) {
+  const [count, setCount] = useState(initialCount);
 
   useEffect(() => {
     let active = true;

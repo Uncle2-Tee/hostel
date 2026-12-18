@@ -4,6 +4,7 @@ import {
   getAdminDashboardData,
   getAdminDashboardSectionData,
 } from "@/lib/admin-dashboard";
+import { expireReservations } from "@/lib/reservations";
 
 export async function GET(request) {
   if (!process.env.DATABASE_URL) {
@@ -27,6 +28,7 @@ export async function GET(request) {
 
     const includeSummary = section === "overview" || searchParams.get("summary") === "1";
     const includeStudents = section === "bookings" && searchParams.get("includeStudents") === "1";
+    await expireReservations();
     const [summary, sectionData] = await Promise.all([
       includeSummary ? getAdminDashboardData(admin, periodId) : Promise.resolve({}),
       getAdminDashboardSectionData(admin, periodId, section, includeStudents),

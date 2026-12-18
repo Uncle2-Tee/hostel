@@ -2,10 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Building2, Menu, X } from "lucide-react";
 
 export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+
+  const navItems = [
+    { href: "/", label: "Home" },
+    { href: "/rooms", label: "Rooms" },
+    { href: "/how-it-works", label: "How it works" },
+    { href: "/student", label: "Request" },
+  ];
 
   function closeMenu() {
     setMenuOpen(false);
@@ -22,9 +31,23 @@ export default function SiteHeader() {
         className={`nav-links${menuOpen ? " open" : ""}`}
         aria-label="Main navigation"
       >
-        <Link href="/how-it-works" onClick={closeMenu}>How it works</Link>
-        <Link href="/rooms" onClick={closeMenu}>Rooms</Link>
-        <Link href="/reviews" onClick={closeMenu}>Reviews</Link>
+        {navItems.map((item) => {
+          const isActive =
+            pathname === item.href ||
+            (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={isActive ? "nav-link-active" : undefined}
+              aria-current={isActive ? "page" : undefined}
+              onClick={closeMenu}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
         <div className="mobile-nav-actions">
           <Link href="/login" className="btn btn-ghost" onClick={closeMenu}>Log in</Link>
           <Link href="/register" className="btn btn-primary" onClick={closeMenu}>Get started</Link>

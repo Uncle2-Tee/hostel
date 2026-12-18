@@ -7,7 +7,10 @@ export function rememberRoomAvailability(rooms) {
   try {
     window.sessionStorage.setItem(
       roomAvailabilityCacheKey,
-      JSON.stringify({ savedAt: Date.now(), rooms })
+      JSON.stringify({
+        savedAt: Date.now(),
+        rooms: rooms.map((room) => ({ ...room, myReservedBedSpaceId: null })),
+      })
     );
   } catch (error) {
     console.warn("Could not cache room availability:", error);
@@ -34,15 +37,15 @@ export function getCachedRoomAvailability() {
 }
 
 function waitBeforeRetry(attempt) {
-  return new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
+  return new Promise((resolve) => window.setTimeout(resolve, 150 * (attempt + 1)));
 }
 
 async function requestRoomAvailability() {
   let lastError;
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await fetch("/api/rooms", { cache: "no-store" });
+      const response = await fetch("/api/rooms", { cache: "default" });
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.error || "Could not load live room availability.");

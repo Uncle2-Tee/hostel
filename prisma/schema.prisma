@@ -64,22 +64,24 @@ enum MaintenanceStatus {
 }
 
 model User {
-  id           String               @id @default(cuid())
-  email        String               @unique
-  username     String?              @unique
-  passwordHash String
-  firstName    String
-  middleName   String?
-  lastName     String
-  phone        String?
-  status       AccountStatus        @default(ACTIVE)
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
-  memberships  OrganizationMember[]
-  sessions     AuthSession[]
-  student      StudentProfile?
-  bookings     Booking[]
-  auditLogs    AuditLog[]
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  username            String?              @unique
+  passwordHash        String
+  firstName           String
+  middleName          String?
+  lastName            String
+  phone               String?
+  status              AccountStatus        @default(ACTIVE)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  memberships         OrganizationMember[]
+  sessions            AuthSession[]
+  passwordResetCode   PasswordResetCode?
+  student             StudentProfile?
+  bookings            Booking[]
+  maintenanceRequests MaintenanceRequest[]
+  auditLogs           AuditLog[]
 }
 
 model AuthSession {
@@ -91,6 +93,18 @@ model AuthSession {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  codeHash  String
+  expiresAt DateTime
+  sentAt    DateTime @default(now())
+  attempts  Int      @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([expiresAt])
 }
 
@@ -276,6 +290,8 @@ model Payment {
   bookingId         String
   reference         String        @unique
   providerReference String?
+  customerName      String?
+  customerPhone     String?
   amountMinor       Int
   currency          String
   status            PaymentStatus @default(PENDING)
@@ -288,15 +304,18 @@ model Payment {
 
 model MaintenanceRequest {
   id          String            @id @default(cuid())
-  roomId      String
+  roomId      String?
+  studentId   String?
   title       String
   description String
   status      MaintenanceStatus @default(SUBMITTED)
   priority    String            @default("MEDIUM")
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
+  student     User?             @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
   @@index([roomId, status])
+  @@index([studentId, createdAt])
 }
 
 model AuditLog {

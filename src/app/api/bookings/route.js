@@ -43,22 +43,22 @@ export async function POST(request) {
   }
 
   const bedSpaceId = body.bedSpaceId;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
-  const studentNumber = typeof body.studentNumber === "string" ? body.studentNumber.trim() : "";
   const idempotencyKey = request.headers.get("idempotency-key");
   if (
     !isValidId(bedSpaceId) ||
+    name.length < 2 ||
+    name.length > 161 ||
     phone.length < 7 ||
     phone.length > 40 ||
     !/^[+0-9(). -]+$/.test(phone) ||
     phone.replace(/\D/g, "").length < 7 ||
-    studentNumber.length < 1 ||
-    studentNumber.length > 80 ||
     typeof idempotencyKey !== "string" ||
     !/^[a-zA-Z0-9_-]{16,80}$/.test(idempotencyKey)
   ) {
     return NextResponse.json(
-      { error: "Enter a valid phone number and student index number." },
+      { error: "Enter a valid name and phone number." },
       { status: 400 }
     );
   }
@@ -204,16 +204,13 @@ export async function POST(request) {
           );
         }
 
+        const nameParts = name.split(/\s+/);
+        const firstName = nameParts.shift();
+        const lastName = nameParts.join(" ") || firstName;
         await transaction.user.update({
           where: { id: user.id },
-          data: { phone },
+          data: { firstName, lastName, phone },
         });
-        await transaction.studentProfile.upsert({
-          where: { userId: user.id },
-          update: { studentNumber },
-          create: { userId: user.id, studentNumber },
-        });
-
         const created = await transaction.booking.create({
           data: {
             reference: bookingReference(),
@@ -237,8 +234,8 @@ export async function POST(request) {
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        maxWait: 5000,
-        timeout: 10000,
+        maxWait: 10000,
+        timeout: 30000,
       }
     );
 
@@ -254,6 +251,12 @@ export async function POST(request) {
       return NextResponse.json(
         { error: "Another reservation was made at the same time. Please check availability and try again." },
         { status: 409 }
+      );
+    }
+    if (error?.code === "P2028") {
+      return NextResponse.json(
+        { error: "The reservation took too long to complete. Refresh the page and try again." },
+        { status: 503 }
       );
     }
     if (error?.code === "P2002") {

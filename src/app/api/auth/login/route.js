@@ -6,6 +6,7 @@ import {
   isSameOrigin,
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
+  SESSION_NON_REMEMBERED_MAX_AGE_SECONDS,
   hashPassword,
   verifyPassword,
 } from "@/lib/auth";
@@ -83,6 +84,10 @@ export async function POST(request) {
       ? body.email.trim()
       : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const rememberMe = body.rememberMe === true;
+  const sessionMaxAgeSeconds = rememberMe
+    ? SESSION_MAX_AGE_SECONDS
+    : SESSION_NON_REMEMBERED_MAX_AGE_SECONDS;
   if (!identifier || !password || identifier.length > 254 || password.length > 128) {
     return NextResponse.json(
       { error: "Enter a valid email or admin username and password." },
@@ -149,7 +154,7 @@ export async function POST(request) {
       data: {
         userId: user.id,
         tokenHash: hashSessionToken(token),
-        expiresAt: new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000),
+        expiresAt: new Date(Date.now() + sessionMaxAgeSeconds * 1000),
       },
     });
 
@@ -162,7 +167,7 @@ export async function POST(request) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: SESSION_MAX_AGE_SECONDS,
+      ...(rememberMe ? { maxAge: sessionMaxAgeSeconds } : {}),
     });
     return response;
   } catch (error) {

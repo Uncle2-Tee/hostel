@@ -784,37 +784,6 @@ async function removeBedSpace(admin, body) {
   });
 }
 
-async function updateRoomDetails(admin, body) {
-  if (!isValidId(body.roomId) || typeof body.description !== "string" || body.description.length > 1200) {
-    fail(400, "Provide valid room details.");
-  }
-
-  const description = body.description.trim() || null;
-  await prisma.$transaction(async (transaction) => {
-    const room = await transaction.room.findFirst({
-      where: {
-        id: body.roomId,
-        floor: { block: { hostel: { organizationId: admin.organizationId } } },
-      },
-      select: { id: true, description: true },
-    });
-    if (!room) fail(404, "Room not found.");
-
-    await transaction.room.update({
-      where: { id: room.id },
-      data: { description },
-    });
-    await writeAudit(
-      transaction,
-      admin,
-      "ROOM_DETAILS_UPDATED",
-      "Room",
-      room.id,
-      { from: room.description, to: description }
-    );
-  });
-}
-
 async function updateBedSpaceStatus(admin, body) {
   if (
     !isValidId(body.bedSpaceId) ||
@@ -932,14 +901,22 @@ async function updateMaintenanceStatus(admin, body) {
   }
 
   await prisma.$transaction(async (transaction) => {
-    const request = await transaction.maintenanceRequest.findFirst({
-      where: {
-        id: body.requestId,
-        room: { floor: { block: { hostel: { organizationId: admin.organizationId } } } },
-      },
-      select: { id: true, status: true },
+    const request = await transaction.maintenanceRequest.findUnique({
+      where: { id: body.requestId },
+      select: { id: true, roomId: true, status: true },
     });
     if (!request) fail(404, "Maintenance request not found.");
+
+    if (request.roomId) {
+      const room = await transaction.room.findFirst({
+        where: {
+          id: request.roomId,
+          floor: { block: { hostel: { organizationId: admin.organizationId } } },
+        },
+        select: { id: true },
+      });
+      if (!room) fail(404, "Maintenance request not found.");
+    }
 
     await transaction.maintenanceRequest.update({
       where: { id: request.id },
@@ -952,6 +929,53 @@ async function updateMaintenanceStatus(admin, body) {
       "MaintenanceRequest",
       request.id,
       { from: request.status, to: body.status }
+    );
+  });
+}
+
+async function createPeriod(admin, body) {
+  const academicYear = typeof body.academicYear === "string" ? body.academicYear.trim() : "";
+  const yearMatch = /^(\d{4})\/(\d{2})$/.exec(academicYear);
+  if (!yearMatch) {
+    fail(400, "Choose a valid academic year.");
+  }
+
+  const startYear = Number(yearMatch[1]);
+  const endYearSuffix = Number(yearMatch[2]);
+  const endYear = startYear + 1;
+  if (endYearSuffix !== endYear % 100) {
+    fail(400, "Choose consecutive academic years.");
+  }
+
+  const periodId = `gh-${startYear}-${String(endYear).slice(-2)}`;
+  const periodName = `${startYear}/${String(endYear).slice(-2)} Academic Year`;
+
+  await prisma.$transaction(async (transaction) => {
+    const existing = await transaction.accommodationPeriod.findFirst({
+      where: {
+        OR: [{ id: periodId }, { name: periodName }],
+      },
+      select: { id: true },
+    });
+    if (existing) fail(409, "That academic year has already been added.");
+
+    const period = await transaction.accommodationPeriod.create({
+      data: {
+        id: periodId,
+        name: periodName,
+        startsAt: new Date(`${startYear}-09-01T00:00:00.000Z`),
+        endsAt: new Date(`${endYear}-08-31T23:59:59.999Z`),
+        status: "INACTIVE",
+      },
+      select: { id: true },
+    });
+    await writeAudit(
+      transaction,
+      admin,
+      "ACCOMMODATION_PERIOD_CREATED",
+      "AccommodationPeriod",
+      period.id,
+      { name: periodName }
     );
   });
 }
@@ -1023,17 +1047,12 @@ export async function POST(request) {
     if (body.action === "create-room") await createRoom(admin, body);
     else if (body.action === "create-student") await createStudent(admin, body);
     else if (body.action === "update-student") await updateStudent(admin, body);
-    else if (body.action === "create-reservation") await createReservation(admin, body);
-    else if (body.action === "assign-reservation") await assignReservation(admin, body);
-    else if (body.action === "reservation-period") await updateReservationPeriod(admin, body);
-    else if (body.action === "booking-status") await updateBookingStatus(admin, body);
-    else if (body.action === "update-room-details") await updateRoomDetails(admin, body);
     else if (body.action === "add-bed-space") await addBedSpace(admin, body);
     else if (body.action === "remove-bed-space") await removeBedSpace(admin, body);
     else if (body.action === "bed-space-status") await updateBedSpaceStatus(admin, body);
-    else if (body.action === "cancel-reservation") await cancelReservation(admin, body);
     else if (body.action === "student-status") await updateStudentStatus(admin, body);
     else if (body.action === "maintenance-status") await updateMaintenanceStatus(admin, body);
+    else if (body.action === "create-period") await createPeriod(admin, body);
     else if (body.action === "period-status") await updatePeriodStatus(admin, body);
     else return NextResponse.json({ error: "Choose a supported admin action." }, { status: 400 });
 
@@ -1050,6 +1069,12 @@ export async function POST(request) {
     }
     if (error?.code === "P2034") {
       return NextResponse.json({ error: "This record changed at the same time. Refresh and try again." }, { status: 409 });
+    }
+    if (error?.code === "P1001" || error?.code === "P1002") {
+      return NextResponse.json({ error: "The database connection timed out. Refresh and try again." }, { status: 503 });
+    }
+    if (error?.code === "P2021" || error?.code === "P2022") {
+      return NextResponse.json({ error: "The database schema is outdated. Deploy pending migrations and try again." }, { status: 503 });
     }
     console.error("Admin action failed:", error);
     return NextResponse.json({ error: "Could not complete the admin action." }, { status: 503 });

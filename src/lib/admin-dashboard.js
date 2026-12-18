@@ -80,11 +80,21 @@ function getBookings(organizationId, periodId, take) {
     where: {
       organizationId,
       ...(periodId ? { accommodationPeriodId: periodId } : {}),
+      OR: [
+        { status: "CONFIRMED" },
+        { status: "RESERVED", expiresAt: { gt: new Date() } },
+        {
+          status: "RESERVED",
+          payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+        },
+      ],
     },
     select: {
       id: true,
       reference: true,
       status: true,
+      customerName: true,
+      customerPhone: true,
       amountMinor: true,
       currency: true,
       expiresAt: true,
@@ -219,8 +229,25 @@ async function getPayments(organizationId, periodId) {
       booking: {
         select: {
           reference: true,
-          student: { select: { firstName: true, lastName: true } },
-          bedSpace: { select: { room: { select: { number: true } } } },
+          student: {
+            select: {
+              firstName: true,
+              lastName: true,
+              email: true,
+              phone: true,
+              student: {
+                select: {
+                  studentNumber: true,
+                },
+              },
+            },
+          },
+          bedSpace: {
+            select: {
+              code: true,
+              room: { select: { number: true } },
+            },
+          },
         },
       },
     },
@@ -229,37 +256,105 @@ async function getPayments(organizationId, periodId) {
   });
 }
 
-async function getDashboardCounts(organizationId, periodId) {
-  const periodParameter = periodId ?? null;
+async function getAssignableBedSpaces(organizationId) {
+  const bedSpaces = await prisma.bedSpace.findMany({
+    where: {
+      status: "AVAILABLE",
+      room: {
+        operationalStatus: "ACTIVE",
+        floor: { block: { hostel: { organizationId } } },
+      },
+    },
+    select: {
+      id: true,
+      code: true,
+      pricePaisa: true,
+      room: { select: { number: true } },
+    },
+    orderBy: [{ room: { number: "asc" } }, { code: "asc" }],
+  });
+
+  return bedSpaces.map(({ room, ...bedSpace }) => ({
+    ...bedSpace,
+    roomNumber: room.number,
+  }));
+}
+
+async function getDashboardCounts(organizationId, requestedPeriodId) {
+  const requestedPeriodParameter = requestedPeriodId ?? null;
   const [counts] = await prisma.$queryRaw`
+    WITH selected_period AS (
+      SELECT (
+        SELECT ap."id"
+        FROM "AccommodationPeriod" ap
+        ORDER BY
+          CASE
+            WHEN ${requestedPeriodParameter}::text IS NOT NULL
+              AND ap."id" = ${requestedPeriodParameter} THEN 0
+            WHEN ap."status" = 'ACTIVE' THEN 1
+            ELSE 2
+          END,
+          ap."startsAt" DESC
+        LIMIT 1
+      ) AS "id"
+    ),
+    organization_rooms AS (
+      SELECT r."id", r."capacity"
+      FROM "Room" r
+      INNER JOIN "Floor" f ON f."id" = r."floorId"
+      INNER JOIN "Block" bl ON bl."id" = f."blockId"
+      INNER JOIN "Hostel" h ON h."id" = bl."hostelId"
+      WHERE h."organizationId" = ${organizationId}
+    ),
+    room_counts AS (
+      SELECT COUNT(*)::int AS "rooms", COALESCE(SUM("capacity"), 0)::int AS "capacity"
+      FROM organization_rooms
+    ),
+    bed_space_counts AS (
+      SELECT
+        COUNT(*) FILTER (WHERE bs."status" = 'AVAILABLE')::int AS "availableSpaces",
+        COUNT(*) FILTER (WHERE bs."status" = 'RESERVED')::int AS "reservedSpaces",
+        COUNT(*) FILTER (WHERE bs."status" = 'PAID')::int AS "paidSpaces"
+      FROM "BedSpace" bs
+      INNER JOIN organization_rooms r ON r."id" = bs."roomId"
+    )
     SELECT
+      (SELECT "rooms" FROM room_counts) AS "rooms",
+      (SELECT "capacity" FROM room_counts) AS "capacity",
+      (SELECT "availableSpaces" FROM bed_space_counts) AS "availableSpaces",
+      (SELECT "reservedSpaces" FROM bed_space_counts) AS "reservedSpaces",
+      (SELECT "paidSpaces" FROM bed_space_counts) AS "paidSpaces",
       (
         SELECT COUNT(*)::int
         FROM "Booking" b
+        CROSS JOIN selected_period sp
         WHERE b."organizationId" = ${organizationId}
-          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+          AND (sp."id" IS NULL OR b."accommodationPeriodId" = sp."id")
           AND b."status" IN ('RESERVED', 'CONFIRMED')
       ) AS "activeBookings",
       (
         SELECT COUNT(DISTINCT b."studentId")::int
         FROM "Booking" b
         INNER JOIN "StudentProfile" sp ON sp."userId" = b."studentId"
+        CROSS JOIN selected_period selected
         WHERE b."organizationId" = ${organizationId}
-          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+          AND (selected."id" IS NULL OR b."accommodationPeriodId" = selected."id")
       ) AS "studentCount",
       (
         SELECT COUNT(*) FILTER (WHERE p."status" = 'PAID')::int
         FROM "Payment" p
         INNER JOIN "Booking" b ON b."id" = p."bookingId"
+        CROSS JOIN selected_period sp
         WHERE b."organizationId" = ${organizationId}
-          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+          AND (sp."id" IS NULL OR b."accommodationPeriodId" = sp."id")
       ) AS "paidPaymentCount",
       (
         SELECT COALESCE(SUM(p."amountMinor") FILTER (WHERE p."status" = 'PAID'), 0)
         FROM "Payment" p
         INNER JOIN "Booking" b ON b."id" = p."bookingId"
+        CROSS JOIN selected_period sp
         WHERE b."organizationId" = ${organizationId}
-          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+          AND (sp."id" IS NULL OR b."accommodationPeriodId" = sp."id")
       ) AS "paidAmountMinor",
       (
         SELECT COUNT(*) FILTER (
@@ -267,8 +362,9 @@ async function getDashboardCounts(organizationId, periodId) {
         )::int
         FROM "Payment" p
         INNER JOIN "Booking" b ON b."id" = p."bookingId"
+        CROSS JOIN selected_period sp
         WHERE b."organizationId" = ${organizationId}
-          AND (${periodParameter}::text IS NULL OR b."accommodationPeriodId" = ${periodParameter})
+          AND (sp."id" IS NULL OR b."accommodationPeriodId" = sp."id")
       ) AS "openPaymentCount",
       (
         SELECT COUNT(*)::int
@@ -287,9 +383,9 @@ async function getDashboardCounts(organizationId, periodId) {
 
 export async function getAdminDashboardData(admin, requestedPeriodId) {
   const organizationId = admin.organizationId;
-  const [periods, rooms] = await Promise.all([
+  const [periods, counts] = await Promise.all([
     getPeriods(),
-    getRooms(organizationId),
+    getDashboardCounts(organizationId, requestedPeriodId),
   ]);
   const selectedPeriod =
     periods.find((period) => period.id === requestedPeriodId) ??
@@ -297,9 +393,6 @@ export async function getAdminDashboardData(admin, requestedPeriodId) {
     periods[0] ??
     null;
   const periodId = selectedPeriod?.id;
-  const counts = await getDashboardCounts(organizationId, periodId);
-
-  const bedSpaces = rooms.flatMap((room) => room.bedSpaces);
 
   return {
     admin: { firstName: admin.user.firstName, lastName: admin.user.lastName },
@@ -307,11 +400,11 @@ export async function getAdminDashboardData(admin, requestedPeriodId) {
     selectedPeriodId: periodId ?? "",
     selectedPeriodName: selectedPeriod?.name ?? "",
     stats: {
-      rooms: rooms.length,
-      capacity: rooms.reduce((total, room) => total + room.capacity, 0),
-      availableSpaces: bedSpaces.filter((bedSpace) => bedSpace.status === "AVAILABLE").length,
-      reservedSpaces: bedSpaces.filter((bedSpace) => bedSpace.status === "RESERVED").length,
-      paidSpaces: bedSpaces.filter((bedSpace) => bedSpace.status === "PAID").length,
+      rooms: counts.rooms,
+      capacity: counts.capacity,
+      availableSpaces: counts.availableSpaces,
+      reservedSpaces: counts.reservedSpaces,
+      paidSpaces: counts.paidSpaces,
       students: counts.studentCount,
       activeBookings: counts.activeBookings,
       openPaymentCount: counts.openPaymentCount,
@@ -319,7 +412,6 @@ export async function getAdminDashboardData(admin, requestedPeriodId) {
       paidAmountMinor: Number(counts.paidAmountMinor),
       openMaintenance: counts.openMaintenance,
     },
-    rooms,
     periods,
   };
 }
@@ -345,7 +437,10 @@ export async function getAdminDashboardSectionData(admin, requestedPeriodId, sec
       getBookings(organizationId, periodId),
       includeStudents ? getStudents(organizationId) : Promise.resolve(null),
     ]);
-    return { bookings, ...(students ? { students } : {}) };
+    return {
+      bookings,
+      ...(students ? { students } : {}),
+    };
   }
 
   if (section === "payments") {
@@ -359,7 +454,12 @@ export async function getAdminDashboardSectionData(admin, requestedPeriodId, sec
     });
     const roomNumbers = new Map(rooms.map((room) => [room.id, room.number]));
     const requests = await prisma.maintenanceRequest.findMany({
-      where: { roomId: { in: rooms.map((room) => room.id) } },
+      where: {
+        OR: [
+          { roomId: { in: rooms.map((room) => room.id) } },
+          { roomId: null },
+        ],
+      },
       select: {
         id: true,
         roomId: true,
@@ -368,6 +468,9 @@ export async function getAdminDashboardSectionData(admin, requestedPeriodId, sec
         status: true,
         priority: true,
         createdAt: true,
+        student: {
+          select: { firstName: true, lastName: true, email: true },
+        },
       },
       orderBy: { createdAt: "desc" },
     });

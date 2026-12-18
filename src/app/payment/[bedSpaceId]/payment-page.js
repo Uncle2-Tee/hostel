@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { BookingPageSkeleton } from "@/components/page-skeletons";
 import {
   fetchRoomAvailability,
   getCachedRoomAvailability,
@@ -92,9 +93,9 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     setMessage("");
     let reference = activeBookingReference;
     try {
+      const form = new FormData(event.currentTarget);
       const needsReservation = !reference && bedSpace.status !== "reserved";
       if (needsReservation) {
-        const form = new FormData(event.currentTarget);
         const key = idempotencyKey.current ?? crypto.randomUUID();
         idempotencyKey.current = key;
         const reservationResponse = await fetch("/api/bookings", {
@@ -105,8 +106,8 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
           },
           body: JSON.stringify({
             bedSpaceId,
+            name: form.get("name"),
             phone: form.get("phone"),
-            studentNumber: form.get("studentNumber"),
           }),
         });
         const reservationResult = await reservationResponse.json();
@@ -124,7 +125,11 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
       const paymentResponse = await fetch("/api/payments/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(reference ? { bookingReference: reference } : { bedSpaceId }),
+        body: JSON.stringify({
+          ...(reference ? { bookingReference: reference } : { bedSpaceId }),
+          name: form.get("name"),
+          phone: form.get("phone"),
+        }),
       });
       const paymentResult = await paymentResponse.json();
       if (paymentResponse.status === 401) {
@@ -191,7 +196,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     typeof room?.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
 
   if (loading) {
-    return <main className="booking-page"><div className="booking-content">Loading payment details…</div></main>;
+    return <BookingPageSkeleton loadingLabel="Loading payment details" />;
   }
 
   if (!listing || loadError) {
@@ -252,8 +257,19 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                     : "Your bed space will be reserved for 48 hours while you complete checkout with Paystack."}
                 </p>
               )}
-              {!activeBookingReference && !recoveringReservation && (
+              {!recoveringReservation && (
                 <>
+                  <label htmlFor="payment-name">Full name</label>
+                  <input
+                    id="payment-name"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={161}
+                    required
+                    placeholder="Enter your full name"
+                  />
                   <label htmlFor="payment-phone">Phone number</label>
                   <input
                     id="payment-phone"
@@ -263,14 +279,6 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                     maxLength={40}
                     required
                     placeholder="e.g. 024 123 4567"
-                  />
-                  <label htmlFor="payment-student-number">Student ID</label>
-                  <input
-                    id="payment-student-number"
-                    name="studentNumber"
-                    maxLength={80}
-                    required
-                    placeholder="Your student index number"
                   />
                 </>
               )}

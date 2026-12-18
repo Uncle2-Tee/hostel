@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import SiteFooter from "@/components/site-footer";
+import SiteHeader from "@/components/site-header";
 import { hostels, rooms } from "@/data/hostels";
 import { compareRoomNumbers } from "@/lib/room-order";
 import { fetchRoomAvailability, rememberRoomAvailability } from "@/lib/room-availability";
@@ -95,6 +96,7 @@ export default function RoomsPage() {
   return (
     <>
     <main className="rooms-page">
+      <SiteHeader />
       <section className="rooms-content">
         <Link href="/" className="rooms-home-link">← Home</Link>
         {availabilityIsStale && (
@@ -108,8 +110,16 @@ export default function RoomsPage() {
               const hostelName = room.hostelName ?? hostel?.name ?? "Golden Heights";
               const image =
                 typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
+              const hasMyReservation = Boolean(room.myReservedBedSpaceId);
+              const reservedBedSpaceId =
+                room.myReservedBedSpaceId ??
+                (room.status === "reserved"
+                  ? room.bedSpaces?.find((bedSpace) => bedSpace.status === "reserved")?.id
+                  : null);
               const statusLabel =
-                room.status === "available"
+                hasMyReservation
+                  ? "Reserved for you"
+                  : room.status === "available"
                   ? "Available"
                   : room.status === "reserved"
                     ? "Reserved"
@@ -125,7 +135,7 @@ export default function RoomsPage() {
                 <article className="room-result" key={room.id}>
                   <div className="room-result-image">
                     <Image src={image} alt={`Room ${room.roomNumber} at ${hostelName}`} fill sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 25vw" loading={index < 2 ? "eager" : "lazy"} />
-                    <span className={`room-status ${room.status}`}>{statusLabel}</span>
+                    <span className={`room-status ${hasMyReservation ? "reserved" : room.status}`}>{statusLabel}</span>
                   </div>
                   <div className="room-result-body">
                     <div className="room-title-row">
@@ -136,7 +146,14 @@ export default function RoomsPage() {
                       {availableSpaces} of {capacity} {capacity === 1 ? "spot" : "spots"} available
                     </p>
                     {room.description && <p className="room-description">{room.description}</p>}
-                    {availableSpaces > 0 && room.bedSpaceId ? (
+                    {reservedBedSpaceId ? (
+                      <div className="room-actions">
+                        <button type="button" className="reserve-button room-unavailable" disabled>
+                          Reserved
+                        </button>
+                        <Link href={`/payment/${reservedBedSpaceId}`} className="pay-button">Pay</Link>
+                      </div>
+                    ) : availableSpaces > 0 && room.bedSpaceId ? (
                       <div className="room-actions">
                         <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>
                         <Link href={`/payment/${room.bedSpaceId}`} className="pay-button">Pay</Link>

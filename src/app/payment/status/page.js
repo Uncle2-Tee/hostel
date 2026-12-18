@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { PaymentStatusSkeleton } from "@/components/page-skeletons";
 import PaymentStatus from "./payment-status";
 
 export default function Page() {
   return (
-    <Suspense fallback={<main className="booking-page"><div className="booking-content">Checking payment status…</div></main>}>
+    <Suspense fallback={<PaymentStatusSkeleton />}>
       <PaymentStatus />
     </Suspense>
   );

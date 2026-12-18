@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BookingPageSkeleton } from "@/components/page-skeletons";
 import BookingForm from "./booking-form";
 
 async function BookingRoute({ params }) {
@@ -8,7 +9,7 @@ async function BookingRoute({ params }) {
 
 export default function BookingPage({ params }) {
   return (
-    <Suspense fallback={<main className="booking-page"><div className="booking-content">Loading room…</div></main>}>
+    <Suspense fallback={<BookingPageSkeleton />}>
       <BookingRoute params={params} />
     </Suspense>
   );
