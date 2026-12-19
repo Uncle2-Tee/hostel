@@ -524,7 +524,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   .hero h1 { max-width: 420px; margin: 18px 0 12px; color: white; font-size: clamp(42px, 13vw, 58px); text-shadow: 0 3px 18px rgba(7,23,38,.38); }
   .hero h1 em { color: var(--emerald); }
   .hero-copy > p { max-width: 520px; color: #fff; font-size: 16px; line-height: 1.55; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
-  .eyebrow { color: white; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.28); backdrop-filter: blur(10px); }
+  .eyebrow { color: var(--emerald); background: rgba(236,253,245,.92); border-color: rgba(22,163,74,.42); backdrop-filter: blur(10px); }
   .hero-actions { width: 100%; margin-top: 20px; }
   .hero-actions .btn-primary { flex: 1 1 180px; color: white; background: var(--emerald); box-shadow: 0 8px 22px rgba(22,163,74,.32); }
   .hero-actions .btn-primary:hover { background: #15803d; }
@@ -545,8 +545,16 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 }
 
 @media (max-width: 620px) {
+  html:has(.admin-dashboard),
+  body:has(.admin-dashboard) {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
   .dashboard-page.admin-dashboard {
     display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
   }
   .admin-dashboard .admin-sidebar {
     position: fixed;
@@ -707,6 +715,30 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   .admin-dashboard .admin-header-actions {
     width: 100%;
   }
+  .admin-dashboard .dashboard-top,
+  .admin-dashboard .admin-section-heading,
+  .admin-dashboard .admin-period-picker,
+  .admin-dashboard .admin-room-card,
+  .admin-dashboard .admin-modal {
+    min-width: 0;
+  }
+  .admin-dashboard .admin-period-picker select {
+    width: 100%;
+    max-width: none;
+  }
+  .admin-dashboard .admin-room-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-dashboard .admin-history-list > div {
+    grid-template-columns: 1fr;
+  }
+  .admin-dashboard .admin-modal-backdrop {
+    padding: 12px;
+  }
+  .admin-dashboard .admin-modal {
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+  }
   .admin-dashboard .admin-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -733,15 +765,41 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   .admin-dashboard .admin-table-wrap {
     border: 1px solid #edf0f3;
     border-radius: 10px;
-    -webkit-overflow-scrolling: touch;
+    overflow: visible;
   }
   .admin-dashboard .admin-table {
-    min-width: 760px;
+    min-width: 0;
+    display: block;
   }
-  .admin-dashboard .admin-table th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  .admin-dashboard .admin-table thead {
+    display: none;
+  }
+  .admin-dashboard .admin-table tbody {
+    display: grid;
+    gap: 8px;
+  }
+  .admin-dashboard .admin-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #edf0f3;
+  }
+  .admin-dashboard .admin-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .admin-dashboard .admin-table td {
+    min-width: 0;
+    padding: 8px 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .admin-dashboard .admin-table td:first-child {
+    grid-column: 1 / -1;
+  }
+  .admin-dashboard .admin-table-detail {
+    max-width: 100%;
   }
   .admin-dashboard .admin-period-picker {
     width: 100%;
