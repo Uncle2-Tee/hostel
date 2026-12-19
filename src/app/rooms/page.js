@@ -98,7 +98,6 @@ export default function RoomsPage() {
     <main className="rooms-page">
       <SiteHeader />
       <section className="rooms-content">
-        <Link href="/" className="rooms-home-link">← Home</Link>
         {availabilityIsStale && (
           <p className="room-count" role="status">
             Showing recently saved availability. The server will recheck before confirming a reservation.

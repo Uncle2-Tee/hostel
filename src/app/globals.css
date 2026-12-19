@@ -489,8 +489,12 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 }
 
 @media (max-width: 900px) {
-  .nav-links { display: none; position: absolute; top: 76px; left: 0; right: 0; padding: 20px 5.5%; flex-direction: column; align-items: flex-start; background: white; border-bottom: 1px solid var(--line); box-shadow: 0 12px 20px rgba(11,31,58,.08); }.nav-links.open { display: flex; }.menu-button { display: flex; }.header-actions .btn { display: none; }.mobile-nav-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }.mobile-nav-actions .btn { flex: 1; }
-  .nav-links > a { width: 100%; padding: 10px 12px; border-radius: 8px; }
+  .nav-links { display: none; position: absolute; top: 76px; left: 0; right: 0; padding: 8px 5.5% 12px; flex-direction: column; align-items: stretch; gap: 0; background: white; border-bottom: 1px solid var(--line); box-shadow: 0 12px 20px rgba(11,31,58,.08); }.nav-links.open { display: flex; }.menu-button { display: flex; }.header-actions .btn { display: none; }.mobile-nav-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }.mobile-nav-actions .btn { flex: 1; }
+  .nav-links > a { width: 100%; min-height: 46px; padding: 0; border: 0; border-bottom: 1px solid #edf0f3; border-radius: 0; display: flex; align-items: center; background: transparent; box-shadow: none; }
+  .nav-links > a:last-of-type { border-bottom: 0; }
+  .nav-links > a:hover { color: var(--emerald); background: transparent; }
+  .nav-links > a.nav-link-active { color: var(--emerald); border: 0; border-bottom: 1px solid #edf0f3; background: transparent; box-shadow: none; font-weight: 800; }
+  .nav-links > a.nav-link-active::before { display: none; }
   .hero { grid-template-columns: 1fr; }.hero-copy { padding: 64px 6%; }.hero-visual { height: 430px; }.hero-image { clip-path: none; }.availability-card { left: 6%; }
   .hostel-grid, .room-grid, .rooms-list { grid-template-columns: 1fr 1fr; }.review-section { grid-template-columns: 1fr; }.review-card { justify-self: start; }.footer { gap: 24px; }.footer-links { grid-template-columns: repeat(3, 120px); }.dashboard-page { grid-template-columns: 76px 1fr; }.dashboard-sidebar { padding: 18px 12px; }.dashboard-sidebar .brand > span:last-child { display: none; }.dashboard-sidebar .brand-mark { margin:auto; }.sidebar-nav a span { display:none; }.sidebar-nav a { justify-content:center; }.metric-grid { grid-template-columns: 1fr 1fr; }.dashboard-panels { grid-template-columns: 1fr; }
 }
