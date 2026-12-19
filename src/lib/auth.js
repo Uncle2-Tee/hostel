@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE = "hostelsync_session";
@@ -33,6 +34,7 @@ export function createSessionToken() {
 }
 
 export async function getAuthenticatedUser() {
+  await io();
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;

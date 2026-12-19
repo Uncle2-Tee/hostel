@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { compareRoomNumbers } from "@/lib/room-order";
@@ -14,6 +15,7 @@ function getRoomStatus(bedSpaces, availableSpaces) {
 }
 
 export async function GET() {
+  await connection();
   if (!process.env.DATABASE_URL) {
     return NextResponse.json(
       { error: "Live room availability is unavailable until the database is configured." },

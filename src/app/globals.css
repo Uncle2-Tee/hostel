@@ -278,6 +278,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .admin-sidebar .admin-sign-out:disabled { opacity: .7; cursor: wait; }
 .admin-sidebar .admin-sign-out-loading { cursor: default; }
 .admin-header-actions { display: flex; align-items: center; gap: 10px; }
+.admin-mobile-heading { display: none; }
 .admin-mobile-signout { display: none; }
 .admin-mobile-menu-button { display: none; }
 .admin-mobile-menu { display: none; }
@@ -615,15 +616,15 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
     left: 0;
     display: grid;
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 0;
     max-height: min(460px, calc(100vh - 100px));
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px;
-    border: 1px solid rgba(11,31,58,.10);
-    border-radius: 18px;
+    padding: 8px 4%;
+    border: 0;
+    border-radius: 0;
     background: white;
-    box-shadow: 0 24px 52px rgba(11,31,58,.28);
+    box-shadow: 0 14px 28px rgba(11,31,58,.18);
   }
   .admin-mobile-menu-heading {
     grid-column: 1 / -1;
@@ -642,15 +643,16 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
     font-size: 10px;
   }
   .admin-mobile-menu button {
-    min-height: 52px;
-    border: 1px solid #edf0f3;
-    border-radius: 10px;
+    min-height: 46px;
+    border: 0;
+    border-bottom: 1px solid #edf0f3;
+    border-radius: 0;
     display: flex;
     align-items: center;
     gap: 9px;
-    padding: 9px 10px;
+    padding: 8px 0;
     color: var(--navy);
-    background: #f8faf9;
+    background: transparent;
     font: inherit;
     font-size: 12px;
     font-weight: 700;
@@ -658,17 +660,17 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
     cursor: pointer;
   }
   .admin-mobile-menu button.active {
-    border-color: var(--emerald);
-    color: white;
-    background: var(--emerald);
-    box-shadow: 0 8px 16px rgba(22,163,74,.16);
+    border-bottom-color: var(--emerald);
+    color: var(--emerald);
+    background: transparent;
+    box-shadow: none;
   }
   .admin-mobile-menu .admin-mobile-menu-signout {
     grid-column: 1 / -1;
     justify-content: center;
-    border-color: rgba(22,163,74,.42);
-    color: white;
-    background: var(--emerald);
+    border: 0;
+    color: #b42318;
+    background: transparent;
   }
   .admin-mobile-menu-signout:disabled {
     opacity: .65;
@@ -708,12 +710,19 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   .admin-dashboard .dashboard-top h1 {
     font-size: 20px;
   }
+  .admin-dashboard .admin-desktop-heading,
+  .admin-dashboard .admin-desktop-subtitle {
+    display: none;
+  }
+  .admin-dashboard .admin-mobile-heading {
+    display: block;
+  }
   .admin-dashboard .dashboard-top p {
     max-width: 220px;
     line-height: 1.45;
   }
   .admin-dashboard .admin-header-actions {
-    width: 100%;
+    display: none;
   }
   .admin-dashboard .dashboard-top,
   .admin-dashboard .admin-section-heading,

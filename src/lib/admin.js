@@ -4,11 +4,11 @@ import { getAuthenticatedUser, hashSessionToken, SESSION_COOKIE } from "@/lib/au
 import { prisma } from "@/lib/prisma";
 
 export async function getAdminContext() {
+  await io();
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return { user: null, organizationId: null, organizationName: null };
 
-  await io();
   const membership = await prisma.organizationMember.findFirst({
     where: {
       role: "ADMIN",

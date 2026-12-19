@@ -450,7 +450,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                 aria-current={section === id ? "page" : undefined}
                 onClick={() => selectSection(id)}
               >
-                <Icon size={18} />
                 <span>{label}</span>
               </button>
             ))}
@@ -489,8 +488,13 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       <section className="dashboard-main" inert={mobileMenuOpen}>
         <header className="dashboard-top">
           <div>
-            <h1>{section === "overview" && data ? `Welcome, ${data.admin.firstName}` : pageTitle}</h1>
-            <p>{data ? `${data.organizationName} · Hostel administration${data.selectedPeriodName ? ` · ${data.selectedPeriodName}` : ""}` : "Hostel administration"}</p>
+            <h1 className="admin-desktop-heading">
+              {section === "overview" && data ? `Welcome, ${data.admin.firstName}` : pageTitle}
+            </h1>
+            <p className="admin-desktop-subtitle">
+              {data ? `${data.organizationName} · Hostel administration${data.selectedPeriodName ? ` · ${data.selectedPeriodName}` : ""}` : "Hostel administration"}
+            </p>
+            <h1 className="admin-mobile-heading">{pageTitle}</h1>
           </div>
           <div className="admin-header-actions">
             <button

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { getAdminContext } from "@/lib/admin";
 import {
   getAdminDashboardData,
@@ -7,6 +8,7 @@ import {
 import { expireReservations } from "@/lib/reservations";
 
 export async function GET(request) {
+  await connection();
   if (!process.env.DATABASE_URL) {
     return NextResponse.json({ error: "Admin data is unavailable until the database is configured." }, { status: 503 });
   }
