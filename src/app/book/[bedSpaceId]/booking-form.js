@@ -183,7 +183,7 @@ export default function BookingForm({ bedSpaceId }) {
               <form onSubmit={submitReservation}>
                 <span className="section-kicker">Reserve your space</span>
                 <h2>Confirm reservation</h2>
-                <p>Your room will be held for 48 hours. You can pay securely with Paystack now or later.</p>
+                <p className="booking-hold-notice">Your room will be held for 48 hours. You can pay securely with Paystack now or later.</p>
               <label htmlFor="name">Full name</label>
               <input
                 id="name"

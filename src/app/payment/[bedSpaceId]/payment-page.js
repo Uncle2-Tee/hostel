@@ -247,11 +247,11 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
               <span className="section-kicker">Secure checkout</span>
               <h2>Pay for your space</h2>
               {recoveringReservation ? (
-                <p>
+                <p className="booking-hold-notice">
                   This bed space is reserved. Check whether you have an active reservation to continue payment.
                 </p>
               ) : (
-                <p>
+                <p className="booking-hold-notice">
                   {activeBookingReference
                     ? "Continue to Paystack to securely pay for your existing reservation."
                     : "Your bed space will be reserved for 48 hours while you complete checkout with Paystack."}

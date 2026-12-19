@@ -484,6 +484,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 }
 
 @media (max-width: 620px) {
+  .booking-hold-notice { display: none; }
   .student-portal { padding-top: 20px; }
   .student-portal h1 { font-size: 28px; }
 }
@@ -526,20 +527,20 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
     align-items: flex-start;
     padding: 24px 5% 24px;
   }
-  .hero h1 { max-width: 420px; margin: 12px 0 8px; color: white; font-size: clamp(38px, 11vw, 52px); line-height: 1.02; text-shadow: 0 3px 18px rgba(7,23,38,.38); }
+  .hero h1 { max-width: 420px; margin: 18px 0 14px; color: white; font-size: clamp(38px, 11vw, 52px); line-height: 1.02; text-shadow: 0 3px 18px rgba(7,23,38,.38); }
   .hero h1 em { color: var(--emerald); }
   .hero-copy > p { max-width: 520px; margin: 0; color: #fff; font-size: 15px; line-height: 1.45; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
   .eyebrow { color: var(--emerald); background: rgba(236,253,245,.92); border-color: rgba(22,163,74,.42); backdrop-filter: blur(10px); }
-  .hero-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .hero-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
   .hero-actions .btn { width: 100%; min-width: 0; height: 44px; padding: 0 8px; font-size: 12px; white-space: normal; text-align: center; }
   .hero-actions .btn-primary { flex: none; color: white; background: var(--emerald); box-shadow: 0 8px 22px rgba(22,163,74,.32); }
   .hero-actions .btn-primary:hover { background: #15803d; }
   .hero-actions .btn-ghost { color: white; border-color: rgba(255,255,255,.38); background: rgba(255,255,255,.10); backdrop-filter: blur(10px); }
-  .hero-hostel-location { margin-top: 12px; color: #f1f5f9; }
+  .hero-hostel-location { margin-top: 18px; color: #f1f5f9; }
   .hero-hostel-location strong { color: white; }
   .hero-trust { margin-top: 8px; }
   .hero-hostel-location svg { color: var(--emerald); }
-  .hero-trust { margin-top: 12px; }
+  .hero-trust { margin-top: 28px; }
   .hero-trust p { color: #f1f5f9; }
   .avatar-stack span { border-color: rgba(7,23,38,.72); }
   .hero-visual { position: absolute; inset: 0; height: 100%; z-index: 0; }
