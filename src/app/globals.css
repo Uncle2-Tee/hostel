@@ -485,6 +485,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 
 @media (max-width: 620px) {
   .booking-hold-notice { display: none; }
+  .student-maintenance-intro { display: none; }
   .student-portal { padding-top: 20px; }
   .student-portal h1 { font-size: 28px; }
 }

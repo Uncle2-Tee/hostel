@@ -25,8 +25,7 @@ async function StudentPortalContent() {
         <SiteHeader />
         <section className="info-content student-portal">
           <span className="section-kicker">Request</span>
-          <h1>Maintenance request</h1>
-          <p className="info-intro">
+          <p className="info-intro student-maintenance-intro">
             Describe a maintenance issue and send it to the hostel team.
           </p>
           <StudentMaintenance />

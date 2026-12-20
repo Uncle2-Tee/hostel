@@ -61,7 +61,7 @@ export default function StudentMaintenance() {
     <div className="student-maintenance-layout">
       <section className="student-maintenance-card">
         <h2>Submit a request</h2>
-        <p>Describe the problem below. You can send it without signing in.</p>
+        <p>Describe the problem below.</p>
         {error && <p className="student-form-message" role="alert">{error}</p>}
         {notice && <p className="student-form-notice" role="status">{notice}</p>}
         <form className="student-maintenance-form" onSubmit={submitRequest}>
