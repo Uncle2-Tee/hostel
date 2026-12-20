@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { compareRoomNumbers } from "@/lib/room-order";
+import { expireReservations } from "@/lib/reservations";
 
 function getRoomStatus(bedSpaces, availableSpaces) {
   if (availableSpaces.length > 0) return "available";
@@ -24,6 +25,7 @@ export async function GET() {
   }
 
   try {
+    await expireReservations();
     const user = await getAuthenticatedUser();
     const now = new Date();
     const rooms = await prisma.room.findMany({
@@ -43,10 +45,10 @@ export async function GET() {
                   bookings: {
                     where: {
                       studentId: user.id,
-                      status: "RESERVED",
+                      status: { in: ["PENDING", "RESERVED"] },
                       expiresAt: { gt: now },
                     },
-                    select: { id: true },
+                    select: { id: true, status: true },
                     take: 1,
                   },
                 }
@@ -83,7 +85,15 @@ export async function GET() {
         const userReservedBedSpace = user
           ? room.bedSpaces.find(
               (bedSpace) =>
-                bedSpace.status === "RESERVED" && bedSpace.bookings.length > 0
+                bedSpace.status === "RESERVED" &&
+                bedSpace.bookings.some((booking) => booking.status === "RESERVED")
+            )
+          : null;
+        const userPaymentHoldBedSpace = user
+          ? room.bedSpaces.find(
+              (bedSpace) =>
+                bedSpace.status === "RESERVED" &&
+                bedSpace.bookings.some((booking) => booking.status === "PENDING")
             )
           : null;
 
@@ -91,6 +101,7 @@ export async function GET() {
           id: room.id,
           bedSpaceId: availableBedSpaces[0]?.id ?? null,
           myReservedBedSpaceId: userReservedBedSpace?.id ?? null,
+          myPendingPaymentBedSpaceId: userPaymentHoldBedSpace?.id ?? null,
           hostelId: hostel.id,
           hostelName: hostel.name,
           hostelLocation: `${hostel.address}, ${hostel.city}`,

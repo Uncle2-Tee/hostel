@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/admin";
 import { hashPassword, isSameOrigin } from "@/lib/auth";
+import { createBookingReference } from "@/lib/booking-reference";
 import { expireReservations } from "@/lib/reservations";
 import { prisma } from "@/lib/prisma";
 
@@ -267,7 +267,7 @@ async function createReservation(admin, body) {
 
     const student = await transaction.user.findFirst({
       where: { id: body.userId, status: "ACTIVE", student: { isNot: null } },
-      select: { id: true },
+      select: { id: true, firstName: true, lastName: true },
     });
     if (!student) fail(404, "Active student account not found.");
 
@@ -296,9 +296,10 @@ async function createReservation(admin, body) {
         accommodationPeriodId: period.id,
         OR: [
           { status: "CONFIRMED" },
+          { status: "PENDING", expiresAt: { gt: new Date() } },
           { status: "RESERVED", expiresAt: { gt: new Date() } },
           {
-            status: "RESERVED",
+            status: { in: ["PENDING", "RESERVED"] },
             payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
           },
         ],
@@ -309,7 +310,11 @@ async function createReservation(admin, body) {
 
     const booking = await transaction.booking.create({
       data: {
-        reference: `HS-${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString("hex").toUpperCase()}`,
+        reference: await createBookingReference(
+          transaction,
+          student.firstName,
+          student.lastName
+        ),
         organizationId: admin.organizationId,
         studentId: student.id,
         bedSpaceId: bedSpace.id,
@@ -431,9 +436,10 @@ async function assignReservation(admin, body) {
         id: { not: booking.id },
         OR: [
           { status: "CONFIRMED" },
+          { status: "PENDING", expiresAt: { gt: new Date() } },
           { status: "RESERVED", expiresAt: { gt: new Date() } },
           {
-            status: "RESERVED",
+            status: { in: ["PENDING", "RESERVED"] },
             payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
           },
         ],
@@ -524,9 +530,10 @@ async function updateReservationPeriod(admin, body) {
         id: { not: booking.id },
         OR: [
           { status: "CONFIRMED" },
+          { status: "PENDING", expiresAt: { gt: new Date() } },
           { status: "RESERVED", expiresAt: { gt: new Date() } },
           {
-            status: "RESERVED",
+            status: { in: ["PENDING", "RESERVED"] },
             payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
           },
         ],
@@ -638,9 +645,10 @@ async function updateBookingStatus(admin, body) {
           id: { not: booking.id },
           OR: [
             { status: "CONFIRMED" },
+            { status: "PENDING", expiresAt: { gt: new Date() } },
             { status: "RESERVED", expiresAt: { gt: new Date() } },
             {
-              status: "RESERVED",
+              status: { in: ["PENDING", "RESERVED"] },
               payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
             },
           ],
@@ -822,9 +830,10 @@ async function updateBedSpaceStatus(admin, body) {
         organizationId: admin.organizationId,
         OR: [
           { status: "CONFIRMED" },
+          { status: "PENDING", expiresAt: { gt: new Date() } },
           { status: "RESERVED", expiresAt: { gt: new Date() } },
           {
-            status: "RESERVED",
+            status: { in: ["PENDING", "RESERVED"] },
             payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
           },
         ],

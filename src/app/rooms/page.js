@@ -110,14 +110,24 @@ export default function RoomsPage() {
               const image =
                 typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
               const hasMyReservation = Boolean(room.myReservedBedSpaceId);
+              const hasMyPaymentHold = Boolean(room.myPendingPaymentBedSpaceId);
               const reservedBedSpaceId =
                 room.myReservedBedSpaceId ??
+                room.myPendingPaymentBedSpaceId ??
                 (room.status === "reserved"
                   ? room.bedSpaces?.find((bedSpace) => bedSpace.status === "reserved")?.id
                   : null);
+              const paymentBedSpaceId =
+                room.myReservedBedSpaceId ??
+                room.myPendingPaymentBedSpaceId ??
+                room.bedSpaceId ??
+                room.bedSpaces?.find((bedSpace) => bedSpace.status === "reserved")?.id ??
+                null;
               const statusLabel =
-                hasMyReservation
-                  ? "Reserved for you"
+                hasMyPaymentHold
+                  ? "Payment in progress"
+                  : hasMyReservation
+                    ? "Reserved for you"
                   : room.status === "available"
                   ? "Available"
                   : room.status === "reserved"
@@ -134,7 +144,7 @@ export default function RoomsPage() {
                 <article className="room-result" key={room.id}>
                   <div className="room-result-image">
                     <Image src={image} alt={`Room ${room.roomNumber} at ${hostelName}`} fill sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 25vw" loading={index < 2 ? "eager" : "lazy"} />
-                    <span className={`room-status ${hasMyReservation ? "reserved" : room.status}`}>{statusLabel}</span>
+                    <span className={`room-status ${hasMyReservation || hasMyPaymentHold ? "reserved" : room.status}`}>{statusLabel}</span>
                   </div>
                   <div className="room-result-body">
                     <div className="room-title-row">
@@ -145,23 +155,24 @@ export default function RoomsPage() {
                       {availableSpaces} of {capacity} {capacity === 1 ? "spot" : "spots"} available
                     </p>
                     {room.description && <p className="room-description">{room.description}</p>}
-                    {reservedBedSpaceId ? (
-                      <div className="room-actions">
+                    <div className="room-actions">
+                      {reservedBedSpaceId ? (
                         <button type="button" className="reserve-button room-unavailable" disabled>
                           Reserved
                         </button>
-                        <Link href={`/payment/${reservedBedSpaceId}`} className="pay-button">Pay</Link>
-                      </div>
-                    ) : availableSpaces > 0 && room.bedSpaceId ? (
-                      <div className="room-actions">
+                      ) : availableSpaces > 0 && room.bedSpaceId ? (
                         <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>
-                        <Link href={`/payment/${room.bedSpaceId}`} className="pay-button">Pay</Link>
-                      </div>
-                    ) : (
-                      <button type="button" className="reserve-button room-unavailable" disabled>
-                        {statusLabel}
-                      </button>
-                    )}
+                      ) : (
+                        <button type="button" className="reserve-button room-unavailable" disabled>
+                          {statusLabel}
+                        </button>
+                      )}
+                      {paymentBedSpaceId ? (
+                        <Link href={`/payment/${paymentBedSpaceId}`} className="pay-button">Pay</Link>
+                      ) : (
+                        <button type="button" className="pay-button" disabled>Pay</button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

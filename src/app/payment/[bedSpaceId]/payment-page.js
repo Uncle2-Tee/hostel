@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
+import { DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/payment-constants";
 import {
   fetchRoomAvailability,
   getCachedRoomAvailability,
@@ -14,6 +15,11 @@ import {
 
 const fallbackRoomImage =
   "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
+
+function paymentStatusUrl(result, reference) {
+  const params = new URLSearchParams({ result, reference });
+  return `/payment/status?${params}`;
+}
 
 export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const router = useRouter();
@@ -24,9 +30,17 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [activeBookingReference, setActiveBookingReference] = useState(bookingReference);
+  const activeBookingReference = bookingReference;
   const [activePaymentReference, setActivePaymentReference] = useState("");
-  const idempotencyKey = useRef(null);
+  const room = listing?.room;
+  const bedSpace = listing?.bedSpace;
+  const hasMyPaymentHold = room?.myPendingPaymentBedSpaceId === bedSpaceId;
+  const hasMyReservation =
+    (Boolean(activeBookingReference) && bedSpace?.status === "reserved") ||
+    room?.myReservedBedSpaceId === bedSpaceId;
+  const hasActiveBooking = hasMyReservation || hasMyPaymentHold;
+  const directPayment = bedSpace?.status === "available" && !hasActiveBooking;
+  const isDirectCheckout = directPayment || hasMyPaymentHold;
 
   useEffect(() => {
     let active = true;
@@ -52,7 +66,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     }
 
     const cachedAvailability = getCachedRoomAvailability();
-    if (cachedAvailability) {
+    if (cachedAvailability && bookingReference) {
       Promise.resolve().then(() => {
         if (!active) return;
         applyAvailability(cachedAvailability);
@@ -71,11 +85,11 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
       }
     }
 
-    if (shouldRefreshRoomAvailability(cachedAvailability)) loadRoom();
+    if (shouldRefreshRoomAvailability(cachedAvailability) || !bookingReference) loadRoom();
     return () => {
       active = false;
     };
-  }, [bedSpaceId, activeBookingReference, loadAttempt]);
+  }, [bedSpaceId, bookingReference, loadAttempt]);
 
   function retryRoomLoad() {
     setLoading(true);
@@ -91,51 +105,24 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
 
     setSubmitting(true);
     setMessage("");
-    let reference = activeBookingReference;
     try {
-      const form = new FormData(event.currentTarget);
-      const needsReservation = !reference && bedSpace.status !== "reserved";
-      if (needsReservation) {
-        const key = idempotencyKey.current ?? crypto.randomUUID();
-        idempotencyKey.current = key;
-        const reservationResponse = await fetch("/api/bookings", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": key,
-          },
-          body: JSON.stringify({
-            bedSpaceId,
-            name: form.get("name"),
-            phone: form.get("phone"),
-          }),
-        });
-        const reservationResult = await reservationResponse.json();
-        if (reservationResponse.status === 401) {
-          router.push(`/login?next=${encodeURIComponent(`/payment/${bedSpaceId}`)}`);
-          return;
-        }
-        if (!reservationResponse.ok) {
-          throw new Error(reservationResult.error || "Could not reserve this bed space.");
-        }
-        reference = reservationResult.booking.reference;
-        setActiveBookingReference(reference);
-      }
-
       const paymentResponse = await fetch("/api/payments/initialize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(reference ? { bookingReference: reference } : { bedSpaceId }),
-          name: form.get("name"),
-          phone: form.get("phone"),
+          ...(activeBookingReference && !directPayment
+            ? { bookingReference: activeBookingReference }
+            : {
+                bedSpaceId,
+                ...(directPayment ? { paymentMode: "direct" } : {}),
+              }),
         }),
       });
       const paymentResult = await paymentResponse.json();
       if (paymentResponse.status === 401) {
         router.push(`/login?next=${encodeURIComponent(
-          reference
-            ? `/payment/${bedSpaceId}?bookingReference=${encodeURIComponent(reference)}`
+          activeBookingReference
+            ? `/payment/${bedSpaceId}?bookingReference=${encodeURIComponent(activeBookingReference)}`
             : `/payment/${bedSpaceId}`
         )}`);
         return;
@@ -159,24 +146,53 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ reference: transaction.reference }),
             });
-            const verificationResult = await verificationResponse.json();
+            const verificationResult = await verificationResponse.json().catch(() => ({}));
             if (verificationResult.result === "success") {
-              router.push("/payment/status?result=success");
+              router.push(paymentStatusUrl("success", transaction.reference));
             } else if (verificationResult.result === "failed") {
-              router.push("/payment/status?result=failed");
+              router.push(paymentStatusUrl("failed", transaction.reference));
+            } else if (verificationResult.result === "review") {
+              router.push(paymentStatusUrl("review", transaction.reference));
             } else if (!verificationResponse.ok) {
               throw new Error(verificationResult.error || "Could not verify your payment.");
             } else {
-              router.push("/payment/status?result=pending");
+              router.push(paymentStatusUrl("pending", transaction.reference));
             }
           } catch (error) {
             setMessage(error.message);
             setSubmitting(false);
           }
         },
-        onCancel: () => {
-          setMessage("Payment was cancelled. Your reservation is still active.");
-          setSubmitting(false);
+        onCancel: async () => {
+          try {
+            const cancellationResponse = await fetch("/api/payments/cancel", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reference: paymentResult.reference }),
+            });
+            const cancellationResult = await cancellationResponse.json().catch(() => ({}));
+            if (cancellationResult.result === "success") {
+              router.push(paymentStatusUrl("success", paymentResult.reference));
+              return;
+            }
+            if (cancellationResponse.status === 202) {
+              setMessage(cancellationResult.error || "Payment is still processing.");
+              return;
+            }
+            if (!cancellationResponse.ok) {
+              throw new Error(cancellationResult.error || "Could not cancel checkout.");
+            }
+            setMessage(
+              isDirectCheckout
+                ? "Checkout cancelled. The temporary payment hold has been released."
+                : "Payment was cancelled. Your 48-hour reservation is still active."
+            );
+            setLoadAttempt((attempt) => attempt + 1);
+          } catch (error) {
+            setMessage(error.message);
+          } finally {
+            setSubmitting(false);
+          }
         },
         onError: (error) => {
           setMessage(error.message || "Could not load Paystack checkout.");
@@ -189,9 +205,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     }
   }
 
-  const room = listing?.room;
-  const bedSpace = listing?.bedSpace;
-  const recoveringReservation = bedSpace?.status === "reserved" && !activeBookingReference;
+  const reservationNotOwned = bedSpace?.status === "reserved" && !hasActiveBooking;
   const image =
     typeof room?.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
 
@@ -233,8 +247,12 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
               <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 700px) 100vw, 300px" />
             </div>
             <div className="booking-room-info">
-              <span className={`room-status ${activeBookingReference || recoveringReservation ? "reserved" : "available"}`}>
-                {activeBookingReference ? "Reserved for you" : recoveringReservation ? "Reserved" : "Available"}
+              <span className={`room-status ${bedSpace.status}`}>
+                {hasMyPaymentHold
+                  ? "Payment hold active"
+                  : hasMyReservation
+                    ? "Reserved for you"
+                  : bedSpace.status === "reserved" ? "Reserved" : "Available"}
               </span>
               <h1>Room {room.roomNumber} · Bed {bedSpace.code}</h1>
               <p>{room.hostelName} · {room.hostelLocation}</p>
@@ -243,55 +261,52 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
           </article>
 
           <section className="booking-card">
-            <form onSubmit={submitPayment}>
-              <span className="section-kicker">Secure checkout</span>
-              <h2>Pay for your space</h2>
-              {recoveringReservation ? (
+            {directPayment ? (
+              <>
+                <span className="section-kicker">Secure checkout</span>
+                <h2>Pay now</h2>
                 <p className="booking-hold-notice">
-                  This bed space is reserved. Check whether you have an active reservation to continue payment.
+                  We hold this bed for {DIRECT_CHECKOUT_HOLD_MINUTES} minutes while you complete Paystack; if checkout is cancelled or expires, it returns to availability.
                 </p>
-              ) : (
+                {message && <p className="booking-message" role="alert">{message}</p>}
+                <button className="btn btn-primary" type="button" onClick={submitPayment} disabled={submitting}>
+                  {submitting ? "Opening Paystack checkout…" : `Pay now · GHS ${bedSpace.price.toLocaleString()}`}
+                </button>
+                <p className="booking-note">Prefer to pay later? Reserve this bed for 48 hours instead.</p>
+                <Link href={`/book/${bedSpaceId}`} className="btn btn-ghost">Reserve for 48 hours</Link>
+              </>
+            ) : reservationNotOwned ? (
+              <>
+                <span className="section-kicker">Reservation required</span>
+                <h2>Find your reservation</h2>
+                <p>This bed space is not linked to an active reservation on your account. Sign in with the account used to reserve it, or return to the rooms list.</p>
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/payment/${bedSpaceId}`)}`}
+                  className="btn btn-primary"
+                >
+                  Sign in to continue
+                </Link>
+              </>
+            ) : (
+              <form onSubmit={submitPayment}>
+                <span className="section-kicker">Secure checkout</span>
+                <h2>Pay for your space</h2>
                 <p className="booking-hold-notice">
                   {activeBookingReference
-                    ? "Continue to Paystack to securely pay for your existing reservation."
-                    : "Your bed space will be reserved for 48 hours while you complete checkout with Paystack."}
+                    ? "Your reservation is already active. Continue to Paystack to make the payment."
+                    : hasMyPaymentHold
+                      ? `Your bed is held for this payment. Complete checkout within ${DIRECT_CHECKOUT_HOLD_MINUTES} minutes to keep it.`
+                      : "We found your active reservation. Continue to Paystack to make the payment."}
                 </p>
-              )}
-              {!recoveringReservation && (
-                <>
-                  <label htmlFor="payment-name">Full name</label>
-                  <input
-                    id="payment-name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    minLength={2}
-                    maxLength={161}
-                    required
-                    placeholder="Enter your full name"
-                  />
-                  <label htmlFor="payment-phone">Phone number</label>
-                  <input
-                    id="payment-phone"
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    maxLength={40}
-                    required
-                    placeholder="e.g. 024 123 4567"
-                  />
-                </>
-              )}
-              {message && <p className="booking-message" role="alert">{message}</p>}
-              <button className="btn btn-primary" type="submit" disabled={submitting}>
-                {submitting
-                  ? activePaymentReference ? "Verifying payment…" : recoveringReservation ? "Checking reservation…" : "Opening secure checkout…"
-                  : recoveringReservation
-                    ? "Check reservation & continue"
+                {message && <p className="booking-message" role="alert">{message}</p>}
+                <button className="btn btn-primary" type="submit" disabled={submitting}>
+                  {submitting
+                    ? activePaymentReference ? "Verifying payment…" : "Opening Paystack checkout…"
                     : `Pay securely · GHS ${bedSpace.price.toLocaleString()}`}
-              </button>
-              <p className="booking-note"><ShieldCheck size={14} /> Payment is securely processed by Paystack. Your card details are never stored here.</p>
-            </form>
+                </button>
+                <p className="booking-note"><ShieldCheck size={14} /> Payment is securely processed by Paystack. Your reservation remains active if you cancel checkout.</p>
+              </form>
+            )}
           </section>
         </div>
       </div>

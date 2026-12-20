@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export async function expireReservations() {
+async function expireExpiredBookings() {
   return prisma.$transaction(
     async (transaction) => {
       const now = new Date();
@@ -12,7 +12,7 @@ export async function expireReservations() {
           AND EXISTS (
             SELECT 1 FROM "Booking" b
             WHERE b."bedSpaceId" = bs."id"
-              AND b."status" = 'RESERVED'
+              AND b."status" IN ('PENDING', 'RESERVED')
               AND b."expiresAt" <= ${now}
               AND NOT EXISTS (
                 SELECT 1 FROM "Payment" p
@@ -29,7 +29,7 @@ export async function expireReservations() {
         const expired = await transaction.booking.updateMany({
           where: {
             bedSpaceId: bedSpace.id,
-            status: "RESERVED",
+            status: { in: ["PENDING", "RESERVED"] },
             expiresAt: { lte: now },
             payments: { none: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
           },
@@ -42,9 +42,10 @@ export async function expireReservations() {
             bedSpaceId: bedSpace.id,
             OR: [
               { status: "CONFIRMED" },
+              { status: "PENDING", expiresAt: { gt: now } },
               { status: "RESERVED", expiresAt: { gt: now } },
               {
-                status: "RESERVED",
+                status: { in: ["PENDING", "RESERVED"] },
                 payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
               },
             ],
@@ -67,4 +68,13 @@ export async function expireReservations() {
       timeout: 20000,
     }
   );
+}
+
+export async function expireReservations() {
+  try {
+    return await expireExpiredBookings();
+  } catch (error) {
+    if (error?.code !== "P2034") throw error;
+    return expireExpiredBookings();
+  }
 }

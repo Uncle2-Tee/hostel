@@ -1,15 +1,11 @@
-import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser, isSameOrigin } from "@/lib/auth";
+import { createBookingReference } from "@/lib/booking-reference";
 import { prisma } from "@/lib/prisma";
 
 function isValidId(value) {
   return typeof value === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(value);
-}
-
-function bookingReference() {
-  return `HS-${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString("hex").toUpperCase()}`;
 }
 
 export async function POST(request) {
@@ -110,7 +106,7 @@ export async function POST(request) {
         const expiredBookings = await transaction.booking.updateMany({
           where: {
             bedSpaceId,
-            status: "RESERVED",
+            status: { in: ["PENDING", "RESERVED"] },
             expiresAt: { lte: now },
             payments: { none: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
           },
@@ -122,9 +118,10 @@ export async function POST(request) {
             bedSpaceId,
             OR: [
               { status: "CONFIRMED" },
+              { status: "PENDING", expiresAt: { gt: now } },
               { status: "RESERVED", expiresAt: { gt: now } },
               {
-                status: "RESERVED",
+                status: { in: ["PENDING", "RESERVED"] },
                 payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
               },
             ],
@@ -188,9 +185,10 @@ export async function POST(request) {
             accommodationPeriodId: period.id,
             OR: [
               { status: "CONFIRMED" },
+              { status: "PENDING", expiresAt: { gt: now } },
               { status: "RESERVED", expiresAt: { gt: now } },
               {
-                status: "RESERVED",
+                status: { in: ["PENDING", "RESERVED"] },
                 payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
               },
             ],
@@ -205,15 +203,15 @@ export async function POST(request) {
         }
 
         const nameParts = name.split(/\s+/);
-        const firstName = nameParts.shift();
-        const lastName = nameParts.join(" ") || firstName;
+        const firstName = nameParts[0];
+        const lastName = nameParts.slice(1).join(" ") || firstName;
         await transaction.user.update({
           where: { id: user.id },
           data: { firstName, lastName, phone },
         });
         const created = await transaction.booking.create({
           data: {
-            reference: bookingReference(),
+            reference: await createBookingReference(transaction, firstName, lastName),
             organizationId: bedSpace.room.floor.block.hostel.organizationId,
             studentId: user.id,
             bedSpaceId,

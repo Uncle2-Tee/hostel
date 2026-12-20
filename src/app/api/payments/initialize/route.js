@@ -2,10 +2,173 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser, isSameOrigin } from "@/lib/auth";
+import { createBookingReference } from "@/lib/booking-reference";
 import { prisma } from "@/lib/prisma";
+import { DIRECT_CHECKOUT_HOLD_MS, DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/payment-constants";
+import { failPaymentAttempt } from "@/lib/paystack";
 
 function paymentReference() {
   return `HS-PAY-${Date.now().toString(36).toUpperCase()}-${randomBytes(12).toString("hex").toUpperCase()}`;
+}
+
+function activeBookingConditions(now) {
+  return [
+    { status: "CONFIRMED" },
+    { status: "PENDING", expiresAt: { gt: now } },
+    { status: "RESERVED", expiresAt: { gt: now } },
+    {
+      status: { in: ["PENDING", "RESERVED"] },
+      payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+    },
+  ];
+}
+
+function paymentError(message, status = 409) {
+  return Object.assign(new Error(message), { paymentStatus: status });
+}
+
+async function findOrCreateDirectBooking(transaction, userId, bedSpaceId, now) {
+  const [student] = await transaction.$queryRaw`
+    SELECT "id", "firstName", "lastName"
+    FROM "User" WHERE "id" = ${userId} FOR UPDATE
+  `;
+  if (!student) throw paymentError("Your student account could not be found.", 404);
+  await transaction.$queryRaw`
+    SELECT "id" FROM "BedSpace" WHERE "id" = ${bedSpaceId} FOR UPDATE
+  `;
+
+  const bedSpace = await transaction.bedSpace.findUnique({
+    where: { id: bedSpaceId },
+    select: {
+      id: true,
+      status: true,
+      pricePaisa: true,
+      room: {
+        select: {
+          operationalStatus: true,
+          floor: {
+            select: {
+              block: {
+                select: {
+                  hostel: {
+                    select: {
+                      organizationId: true,
+                      status: true,
+                      organization: { select: { status: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!bedSpace) throw paymentError("This bed space could not be found.", 404);
+  const hostel = bedSpace.room.floor.block.hostel;
+  if (
+    bedSpace.room.operationalStatus !== "ACTIVE" ||
+    hostel.status !== "ACTIVE" ||
+    hostel.organization.status !== "APPROVED"
+  ) {
+    throw paymentError("This bed space is not currently open for payment.", 409);
+  }
+
+  await transaction.booking.updateMany({
+    where: {
+      bedSpaceId,
+      status: { in: ["PENDING", "RESERVED"] },
+      expiresAt: { lte: now },
+      payments: { none: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+    },
+    data: { status: "EXPIRED" },
+  });
+
+  const activeForBedSpace = await transaction.booking.findFirst({
+    where: { bedSpaceId, OR: activeBookingConditions(now) },
+    select: { id: true, studentId: true, status: true },
+  });
+  if (
+    activeForBedSpace?.studentId === userId &&
+    ["PENDING", "RESERVED"].includes(activeForBedSpace.status) &&
+    bedSpace.status === "RESERVED"
+  ) {
+    return activeForBedSpace.id;
+  }
+  if (activeForBedSpace) {
+    throw paymentError("This bed space is no longer available. Choose another room.");
+  }
+
+  if (bedSpace.status === "RESERVED") {
+    await transaction.bedSpace.update({
+      where: { id: bedSpaceId },
+      data: { status: "AVAILABLE" },
+    });
+  } else if (bedSpace.status !== "AVAILABLE") {
+    throw paymentError("This bed space is no longer available. Choose another room.");
+  }
+
+  const period = await transaction.accommodationPeriod.findFirst({
+    where: {
+      status: "ACTIVE",
+      startsAt: { lte: now },
+      endsAt: { gt: now },
+    },
+    orderBy: { startsAt: "desc" },
+    select: { id: true },
+  });
+  if (!period) throw paymentError("No accommodation period is currently available.", 400);
+  await transaction.$queryRaw`
+    SELECT "id" FROM "AccommodationPeriod" WHERE "id" = ${period.id} FOR UPDATE
+  `;
+  const currentPeriod = await transaction.accommodationPeriod.findFirst({
+    where: {
+      id: period.id,
+      status: "ACTIVE",
+      startsAt: { lte: now },
+      endsAt: { gt: now },
+    },
+    select: { id: true },
+  });
+  if (!currentPeriod) throw paymentError("That accommodation period is unavailable.", 400);
+
+  const existingStudentBooking = await transaction.booking.findFirst({
+    where: {
+      studentId: userId,
+      accommodationPeriodId: currentPeriod.id,
+      OR: activeBookingConditions(now),
+    },
+    select: { id: true },
+  });
+  if (existingStudentBooking) {
+    throw paymentError("You already have an active booking for this period. Continue payment from that booking.");
+  }
+
+  const booking = await transaction.booking.create({
+    data: {
+      reference: await createBookingReference(
+        transaction,
+        student.firstName,
+        student.lastName
+      ),
+      organizationId: hostel.organizationId,
+      studentId: userId,
+      bedSpaceId,
+      accommodationPeriodId: currentPeriod.id,
+      status: "PENDING",
+      amountMinor: bedSpace.pricePaisa,
+      currency: "GHS",
+      expiresAt: new Date(now.getTime() + DIRECT_CHECKOUT_HOLD_MS),
+      idempotencyKey: `pay-${randomBytes(12).toString("hex")}`,
+    },
+    select: { id: true },
+  });
+  await transaction.bedSpace.update({
+    where: { id: bedSpaceId },
+    data: { status: "RESERVED" },
+  });
+  return booking.id;
 }
 
 export async function POST(request) {
@@ -34,78 +197,114 @@ export async function POST(request) {
     return NextResponse.json({ error: "Enter a valid booking reference." }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Enter a valid booking reference." }, { status: 400 });
+  }
+
   const bookingReference = body.bookingReference;
   const bedSpaceId = body.bedSpaceId;
-  const customerName = typeof body.name === "string" ? body.name.trim() : "";
-  const customerPhone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const isDirectPayment = body.paymentMode === "direct";
   const hasBookingReference = typeof bookingReference === "string" && bookingReference.length > 0;
   if (
-    customerName.length < 2 ||
-    customerName.length > 161 ||
-    customerPhone.length < 7 ||
-    customerPhone.length > 40 ||
-    !/^[+0-9(). -]+$/.test(customerPhone) ||
-    customerPhone.replace(/\D/g, "").length < 7 ||
+    (body.paymentMode !== undefined && body.paymentMode !== "direct") ||
+    (isDirectPayment && hasBookingReference) ||
     (hasBookingReference &&
       (bookingReference.length > 80 || !/^[a-zA-Z0-9-]+$/.test(bookingReference))) ||
     (!hasBookingReference &&
       (typeof bedSpaceId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(bedSpaceId)))
   ) {
-    return NextResponse.json({ error: "Enter a valid name, phone number, and booking details." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a valid reservation or bed space." }, { status: 400 });
   }
 
   let payment;
+  let bookingReferenceForPayment;
+  let bookingStatus;
+  let holdExpiresAt;
   try {
-    const booking = await prisma.booking.findFirst({
-      where: hasBookingReference
-        ? { reference: bookingReference, studentId: user.id }
-        : {
-            studentId: user.id,
-            bedSpaceId,
-            status: "RESERVED",
-            expiresAt: { gt: new Date() },
-          },
-      select: {
-        id: true,
-        studentId: true,
-        status: true,
-        expiresAt: true,
-        amountMinor: true,
-        currency: true,
-        bedSpace: { select: { id: true, status: true } },
-      },
-    });
-    if (!booking) {
-      return NextResponse.json(
-        { error: "No active reservation for this bed space was found on your account." },
-        { status: 404 }
-      );
-    }
-    if (
-      booking.status !== "RESERVED" ||
-      !booking.expiresAt ||
-      booking.expiresAt <= new Date() ||
-      booking.bedSpace.status !== "RESERVED"
-    ) {
-      return NextResponse.json({ error: "This reservation is no longer active." }, { status: 409 });
-    }
-    if (!Number.isSafeInteger(booking.amountMinor) || booking.amountMinor <= 0 || booking.currency !== "GHS") {
-      return NextResponse.json({ error: "The reservation amount is invalid." }, { status: 409 });
-    }
-
-    const nameParts = customerName.split(/\s+/);
-    const firstName = nameParts.shift();
-    const lastName = nameParts.join(" ") || firstName;
-    await prisma.user.update({
-      where: { id: booking.studentId },
-      data: { firstName, lastName, phone: customerPhone },
-    });
-
-    payment = await prisma.$transaction(
+    const setup = await prisma.$transaction(
       async (transaction) => {
+        let bookingId;
+        let bookingBedSpaceId = bedSpaceId;
+        if (isDirectPayment) {
+          bookingId = await findOrCreateDirectBooking(transaction, user.id, bedSpaceId, new Date());
+        } else {
+          const existingBooking = await transaction.booking.findFirst({
+            where: hasBookingReference
+              ? { reference: bookingReference, studentId: user.id }
+              : {
+                  studentId: user.id,
+                  bedSpaceId,
+                  status: { in: ["PENDING", "RESERVED"] },
+                  expiresAt: { gt: new Date() },
+                },
+            select: { id: true, bedSpaceId: true },
+          });
+          bookingId = existingBooking?.id;
+          bookingBedSpaceId = existingBooking?.bedSpaceId;
+        }
+
+        if (!bookingId) {
+          throw paymentError(
+            hasBookingReference
+              ? "No booking with that reference was found on your account."
+              : "No active reservation or payment hold was found on your account.",
+            404
+          );
+        }
+
         await transaction.$queryRaw`
-          SELECT "id" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE
+          SELECT "id" FROM "BedSpace" WHERE "id" = ${bookingBedSpaceId} FOR UPDATE
         `;
+        await transaction.$queryRaw`
+          SELECT "id" FROM "Booking" WHERE "id" = ${bookingId} FOR UPDATE
+        `;
+        const booking = await transaction.booking.findFirst({
+          where: { id: bookingId, studentId: user.id },
+          select: {
+            id: true,
+            reference: true,
+            status: true,
+            expiresAt: true,
+            amountMinor: true,
+            currency: true,
+            student: {
+              select: {
+                firstName: true,
+                lastName: true,
+                phone: true,
+              },
+            },
+            bedSpace: { select: { id: true, status: true } },
+          },
+        });
+        if (
+          !booking ||
+          booking.bedSpace.id !== bookingBedSpaceId ||
+          (hasBookingReference && booking.status !== "RESERVED") ||
+          !["PENDING", "RESERVED"].includes(booking?.status) ||
+          !booking.expiresAt ||
+          booking.expiresAt <= new Date() ||
+          booking.bedSpace.status !== "RESERVED" ||
+          (typeof bedSpaceId === "string" && booking.bedSpace.id !== bedSpaceId)
+        ) {
+          throw paymentError("This reservation or payment hold is no longer active.");
+        }
+        if (!Number.isSafeInteger(booking.amountMinor) || booking.amountMinor <= 0 || booking.currency !== "GHS") {
+          throw paymentError("The booking amount is invalid.");
+        }
+        const receivedPayment = await transaction.payment.findFirst({
+          where: {
+            bookingId: booking.id,
+            status: { in: ["PAID", "PARTIALLY_PAID"] },
+          },
+          select: { id: true },
+        });
+        if (receivedPayment) {
+          throw paymentError("A payment has already been recorded for this booking.", 409);
+        }
+
+        const customerName = `${booking.student.firstName} ${booking.student.lastName}`.trim();
+        const customerPhone = booking.student.phone?.trim() || null;
         const existing = await transaction.payment.findFirst({
           where: { bookingId: booking.id, status: "PENDING" },
           orderBy: { createdAt: "desc" },
@@ -116,7 +315,13 @@ export async function POST(request) {
             data: { customerName, customerPhone },
           });
           return {
-            accessCode: existing.providerReference,
+            payment: {
+              accessCode: existing.providerReference,
+              reference: existing.reference,
+            },
+            bookingReference: booking.reference,
+            bookingStatus: booking.status,
+            holdExpiresAt: booking.status === "PENDING" ? booking.expiresAt.toISOString() : null,
           };
         }
         if (existing && Date.now() - existing.createdAt.getTime() < 120000) {
@@ -131,16 +336,21 @@ export async function POST(request) {
           });
         }
 
-        return transaction.payment.create({
-          data: {
-            bookingId: booking.id,
-            reference: paymentReference(),
-            customerName,
-            customerPhone,
-            amountMinor: booking.amountMinor,
-            currency: booking.currency,
-          },
-        });
+        return {
+          payment: await transaction.payment.create({
+            data: {
+              bookingId: booking.id,
+              reference: paymentReference(),
+              customerName,
+              customerPhone,
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
+            },
+          }),
+          bookingReference: booking.reference,
+          bookingStatus: booking.status,
+          holdExpiresAt: booking.status === "PENDING" ? booking.expiresAt.toISOString() : null,
+        };
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -148,6 +358,10 @@ export async function POST(request) {
         timeout: 10000,
       }
     );
+    payment = setup.payment;
+    bookingReferenceForPayment = setup.bookingReference;
+    bookingStatus = setup.bookingStatus;
+    holdExpiresAt = setup.holdExpiresAt;
   } catch (error) {
     if (error?.paymentStatus) {
       return NextResponse.json({ error: error.message }, { status: error.paymentStatus });
@@ -155,12 +369,28 @@ export async function POST(request) {
     if (error?.code === "P2034") {
       return NextResponse.json({ error: "A payment is already being prepared. Please try again." }, { status: 409 });
     }
+    if (
+      error?.code === "P1017" ||
+      error?.code === "P1001" ||
+      error?.code === "P1002" ||
+      error?.code === "P2024"
+    ) {
+      console.error("Payment preparation failed because the database connection was interrupted:", error);
+      return NextResponse.json(
+        { error: "The database connection was interrupted. No payment was started; please try again shortly." },
+        { status: 503 }
+      );
+    }
     console.error("Could not prepare payment:", error);
     return NextResponse.json({ error: "Could not prepare the payment. Please try again." }, { status: 503 });
   }
 
   if (payment.accessCode) {
-    return NextResponse.json({ accessCode: payment.accessCode });
+    return NextResponse.json({
+      accessCode: payment.accessCode,
+      reference: payment.reference,
+      holdExpiresAt,
+    });
   }
 
   try {
@@ -175,9 +405,14 @@ export async function POST(request) {
         amount: payment.amountMinor,
         currency: payment.currency,
         reference: payment.reference,
+        metadata: {
+          booking_reference: bookingReferenceForPayment,
+          checkout_type: bookingStatus === "PENDING" ? "direct" : "reserved",
+        },
         callback_url: new URL("/api/payments/callback", request.url).toString(),
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     const result = await response.json().catch(() => null);
     const authorizationUrl = result?.data?.authorization_url;
@@ -211,10 +446,7 @@ export async function POST(request) {
       !accessCodeIsValid ||
       !checkoutUrlIsValid
     ) {
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { status: "FAILED" },
-      });
+      await failPaymentAttempt(payment.id);
       console.error("Paystack initialization response was rejected:", {
         httpStatus: response.status,
         reason: rejectionReason,
@@ -232,17 +464,21 @@ export async function POST(request) {
       where: { id: payment.id },
       data: { providerReference: accessCode },
     });
-    return NextResponse.json({ accessCode });
+    return NextResponse.json({
+      accessCode,
+      reference: payment.reference,
+      holdExpiresAt,
+    });
   } catch (error) {
     console.error("Paystack payment initialization failed:", error);
-    try {
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { status: "FAILED" },
-      });
-    } catch (updateError) {
-      console.error("Could not mark the failed payment attempt:", updateError);
-    }
-    return NextResponse.json({ error: "Could not start the payment. Please try again." }, { status: 502 });
+    return NextResponse.json(
+      {
+        error:
+          bookingStatus === "PENDING"
+            ? `Could not confirm Paystack checkout initialization. Your bed remains held for up to ${DIRECT_CHECKOUT_HOLD_MINUTES} minutes; please retry.`
+            : "Could not confirm Paystack checkout initialization. Your 48-hour reservation remains active; please retry.",
+      },
+      { status: 502 }
+    );
   }
 }

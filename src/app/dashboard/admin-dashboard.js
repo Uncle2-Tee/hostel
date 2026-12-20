@@ -28,6 +28,8 @@ const sections = [
   { id: "periods", label: "Periods", icon: CalendarDays },
 ];
 
+const maintenanceStatuses = ["UNDER_REVIEW", "RESOLVED"];
+
 const money = (minorUnits) =>
   new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(minorUnits / 100);
 
@@ -95,7 +97,7 @@ const sectionSkeletons = {
   maintenance: {
     title: "Maintenance requests",
     description: "Track repair requests through to resolution.",
-    headings: ["Request", "Student", "Room", "Priority", "Status", "Update status"],
+    headings: ["Request", "Student", "Room", "Status", "Update status"],
   },
 };
 
@@ -864,7 +866,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             {section === "bookings" && (
               <section className="panel admin-section">
                 <div className="admin-section-heading">
-                  <div><h2>Bookings and reservations</h2><p>View active student reservations and confirmed bookings.</p></div>
+                  <div><h2>Bookings and reservations</h2><p>View active reservations, payment holds, and confirmed bookings.</p></div>
                 </div>
                 {data.bookings.length ? (
                   <DataTable headings={["Reference", "Student", "Room", "Period", "Amount", "Status"]}>
@@ -877,8 +879,10 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                         <td>{money(booking.amountMinor)}</td>
                         <td>
                           <Status value={booking.status} />
-                          {booking.status === "RESERVED" && booking.expiresAt && (
-                            <small className="admin-table-detail">{reservationExpiry(booking.expiresAt)}</small>
+                          {["PENDING", "RESERVED"].includes(booking.status) && booking.expiresAt && (
+                            <small className="admin-table-detail">
+                              {booking.status === "PENDING" ? "Checkout hold" : "Reservation"} · {reservationExpiry(booking.expiresAt)}
+                            </small>
                           )}
                         </td>
                       </tr>
@@ -890,7 +894,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
 
             {section === "payments" && (
               <section className="panel admin-section">
-                <div className="admin-section-heading"><h2>Payment records</h2><p>Payment processing is not enabled; this view reports recorded transactions only.</p></div>
+                <div className="admin-section-heading"><h2>Payment records</h2><p>Review Paystack transactions and their verification status.</p></div>
                 {data.payments.length ? (
                   <DataTable headings={["Payment reference", "Student", "Room", "Amount", "Status", "Date & time"]}>
                     {data.payments.map((payment) => (
@@ -904,7 +908,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                       </tr>
                     ))}
                   </DataTable>
-                ) : <EmptyState>No payment records yet. Payment processing is not currently enabled.</EmptyState>}
+                ) : <EmptyState>No payment records yet.</EmptyState>}
               </section>
             )}
 
@@ -912,18 +916,17 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               <section className="panel admin-section">
                 <div className="admin-section-heading"><h2>Maintenance requests</h2><p>Track repair requests through to resolution.</p></div>
                 {data.maintenanceRequests.length ? (
-                  <DataTable headings={["Request", "Submitted by", "Room", "Priority", "Status", "Update status"]}>
+                  <DataTable headings={["Request", "Submitted by", "Room", "Status", "Update status"]}>
                     {data.maintenanceRequests.map((request) => (
                       <tr key={request.id}>
                         <td><strong>{request.title}</strong><small className="admin-table-detail">{request.description}</small></td>
                         <td>{request.student ? `${request.student.firstName} ${request.student.lastName}` : "Public request"}</td>
                         <td>{request.room?.number ? `Room ${request.room.number}` : "Not specified"}</td>
-                        <td><Status value={request.priority} /></td>
                         <td><Status value={request.status} /></td>
                         <td>
                           <select
                             aria-label={`Update status for ${request.title}`}
-                            value={request.status}
+                            value={maintenanceStatuses.includes(request.status) ? request.status : ""}
                             disabled={busyAction === request.id}
                             onChange={(event) => runAction({
                               action: "maintenance-status",
@@ -931,7 +934,8 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                               status: event.target.value,
                             }, request.id)}
                           >
-                            {["SUBMITTED", "UNDER_REVIEW", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((status) => (
+                            <option value="" disabled>Choose status</option>
+                            {maintenanceStatuses.map((status) => (
                               <option key={status} value={status}>{statusLabel(status)}</option>
                             ))}
                           </select>

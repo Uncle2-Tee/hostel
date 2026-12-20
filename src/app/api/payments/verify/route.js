@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser, isSameOrigin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { settlePaystackPayment, verifyPaystackTransaction } from "@/lib/paystack";
+import { failPaymentAttempt, settlePaystackPayment, verifyPaystackTransaction } from "@/lib/paystack";
 
 export async function POST(request) {
   if (!isSameOrigin(request)) {
@@ -41,23 +41,30 @@ export async function POST(request) {
         amountMinor: true,
         currency: true,
         status: true,
-        booking: { select: { bedSpaceId: true } },
+        booking: {
+          select: {
+            bedSpaceId: true,
+            status: true,
+            allocation: { select: { status: true, bedSpaceId: true } },
+          },
+        },
       },
     });
     if (!payment) {
       return NextResponse.json({ error: "Payment not found." }, { status: 404 });
     }
     if (payment.status === "PAID") {
-      return NextResponse.json({ result: "success" });
+      const isAllocated =
+        payment.booking.status === "CONFIRMED" &&
+        payment.booking.allocation?.status === "ACTIVE" &&
+        payment.booking.allocation.bedSpaceId === payment.booking.bedSpaceId;
+      return NextResponse.json({ result: isAllocated ? "success" : "review" });
     }
 
     const transactionData = await verifyPaystackTransaction(reference);
     if (transactionData.status !== "success") {
       if (["failed", "abandoned"].includes(transactionData.status)) {
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: "FAILED" },
-        });
+        await failPaymentAttempt(payment.id);
         return NextResponse.json({ result: "failed" });
       }
       return NextResponse.json({ result: "pending" }, { status: 202 });
@@ -70,7 +77,10 @@ export async function POST(request) {
     if (result === "review") {
       console.error("A verified inline Paystack payment requires manual reservation review:", payment.id);
       return NextResponse.json(
-        { error: "Payment received, but the reservation needs review. Please contact support." },
+        {
+          result: "review",
+          error: "Payment received, but the reservation needs review. Please contact support.",
+        },
         { status: 409 }
       );
     }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  fetchRoomAvailability,
+  fetchRoomAvailabilityCount,
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
 } from "@/lib/room-availability";
@@ -17,15 +17,33 @@ export default function AvailableRoomCount({ initialCount = null }) {
   useEffect(() => {
     let active = true;
     let isRefreshing = false;
+    let retryDelayMs = 30000;
+    let retryAfter = 0;
+
+    function backOffRefresh() {
+      retryAfter = Date.now() + retryDelayMs;
+      retryDelayMs = Math.min(retryDelayMs * 2, 5 * 60 * 1000);
+    }
 
     async function refreshCount() {
-      if (!active || isRefreshing) return;
+      if (!active || isRefreshing || Date.now() < retryAfter) return;
       isRefreshing = true;
       try {
-        const availability = await fetchRoomAvailability();
-        if (active) setCount(countAvailableRooms(availability.rooms));
+        const availability = await fetchRoomAvailabilityCount();
+        if (active) {
+          setCount(availability.availableRoomCount);
+          if (availability.isStale) {
+            backOffRefresh();
+          } else {
+            retryDelayMs = 30000;
+            retryAfter = 0;
+          }
+        }
       } catch (error) {
-        if (active) console.error("Could not refresh homepage room availability:", error);
+        if (active) {
+          backOffRefresh();
+          console.error("Could not refresh homepage room availability:", error);
+        }
       } finally {
         isRefreshing = false;
       }

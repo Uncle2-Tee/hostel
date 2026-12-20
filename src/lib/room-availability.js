@@ -9,7 +9,11 @@ export function rememberRoomAvailability(rooms) {
       roomAvailabilityCacheKey,
       JSON.stringify({
         savedAt: Date.now(),
-        rooms: rooms.map((room) => ({ ...room, myReservedBedSpaceId: null })),
+        rooms: rooms.map((room) => ({
+          ...room,
+          myReservedBedSpaceId: null,
+          myPendingPaymentBedSpaceId: null,
+        })),
       })
     );
   } catch (error) {
@@ -58,13 +62,59 @@ async function requestRoomAvailability() {
       return { rooms: result.rooms, isStale: false };
     } catch (error) {
       lastError = error;
-      if (attempt < 2) await waitBeforeRetry(attempt);
+      if (attempt < 1) await waitBeforeRetry(attempt);
     }
   }
 
   const cachedAvailability = getCachedRoomAvailability();
   if (cachedAvailability) return cachedAvailability;
   throw lastError ?? new Error("Could not load live room availability.");
+}
+
+let roomAvailabilityCountRequest;
+
+async function requestRoomAvailabilityCount() {
+  let lastError;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch("/api/rooms/availability", { cache: "default" });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Could not load live room availability.");
+      }
+      if (!Number.isInteger(result.availableRoomCount) || result.availableRoomCount < 0) {
+        throw new Error("The room availability response was invalid.");
+      }
+      return { availableRoomCount: result.availableRoomCount, isStale: false };
+    } catch (error) {
+      lastError = error;
+      if (attempt < 1 && error instanceof TypeError) {
+        await waitBeforeRetry(attempt);
+      } else {
+        break;
+      }
+    }
+  }
+
+  const cachedAvailability = getCachedRoomAvailability();
+  if (cachedAvailability) {
+    return {
+      availableRoomCount: cachedAvailability.rooms.filter((room) => room.availableSpaces > 0).length,
+      isStale: true,
+      ageMs: cachedAvailability.ageMs,
+    };
+  }
+  throw lastError ?? new Error("Could not load live room availability.");
+}
+
+export function fetchRoomAvailabilityCount() {
+  if (!roomAvailabilityCountRequest) {
+    roomAvailabilityCountRequest = requestRoomAvailabilityCount().finally(() => {
+      roomAvailabilityCountRequest = undefined;
+    });
+  }
+  return roomAvailabilityCountRequest;
 }
 
 export function fetchRoomAvailability() {

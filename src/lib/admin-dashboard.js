@@ -82,9 +82,10 @@ function getBookings(organizationId, periodId, take) {
       ...(periodId ? { accommodationPeriodId: periodId } : {}),
       OR: [
         { status: "CONFIRMED" },
+        { status: "PENDING", expiresAt: { gt: new Date() } },
         { status: "RESERVED", expiresAt: { gt: new Date() } },
         {
-          status: "RESERVED",
+          status: { in: ["PENDING", "RESERVED"] },
           payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
         },
       ],
