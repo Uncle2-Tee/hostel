@@ -460,7 +460,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .student-maintenance-form input, .student-maintenance-form select, .student-maintenance-form textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--navy); background: white; font: inherit; font-size: 13px; font-weight: 400; }
 .student-maintenance-form input, .student-maintenance-form select { height: 42px; }
 .student-maintenance-form textarea { resize: vertical; }
-.student-maintenance-form .btn { justify-self: start; }
+.student-maintenance-form .btn { justify-self: end; min-width: 96px; }
 .student-form-message, .student-form-notice { margin: 0; padding: 10px 12px; border: 1px solid #f1c9c6; border-radius: 8px; color: #9c2820; background: #fff6f5; font-size: 12px; line-height: 1.5; }
 .student-form-notice { border-color: #b8dfc9; color: #126b47; background: #f0fbf4; }
 .student-portal-message { margin: 18px 0 0; color: #697386; font-size: 13px; line-height: 1.6; }
@@ -549,7 +549,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   .hero-image img { object-position: 58% center; }
   .availability-card { display: none; }
   .section { padding:56px 4%; }.section-heading { align-items:flex-start; }.section-heading h2, .process-heading h2 { font-size:32px; }.text-link { margin-top:8px; }
-  .hostel-grid, .room-grid, .rooms-list { grid-template-columns:1fr; }.process-grid { grid-template-columns:1fr; }.process-section { padding:56px 4%; }.legend { display:none; }.review-section { padding:40px 4%; }.review-card { padding:24px 18px; }.review-card blockquote { font-size:20px; }.review-stats { width:100%; }.footer { padding:20px 4%; flex-direction:column; gap:14px; }.footer-links { width:100%; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px 12px; }.footer-links div:last-child { grid-column:1/-1; }.rooms-toolbar-inner { flex-direction:column; }.dashboard-page { grid-template-columns:1fr; }.dashboard-sidebar { display:none; }.dashboard-main { padding:20px 16px 40px; }.metric-grid { grid-template-columns:1fr 1fr; }.dashboard-top { align-items:flex-start; }.dashboard-top .btn { display:none; }
+  .hostel-grid, .room-grid, .rooms-list { grid-template-columns:1fr; }.process-grid { grid-template-columns:1fr; }.process-section { padding:56px 4%; }.legend { display:none; }.review-section { padding:40px 4%; }.review-card { padding:24px 18px; }.review-card blockquote { font-size:20px; }.review-stats { width:100%; }.rooms-toolbar-inner { flex-direction:column; }.dashboard-page { grid-template-columns:1fr; }.dashboard-sidebar { display:none; }.dashboard-main { padding:20px 16px 40px; }.metric-grid { grid-template-columns:1fr 1fr; }.dashboard-top { align-items:flex-start; }.dashboard-top .btn { display:none; }
   .info-content { padding: 36px 5% 70px; }.reviews-content { padding-top: 28px; }.info-step-grid { grid-template-columns: 1fr; }.student-review { padding: 22px; }.student-review blockquote { font-size: 20px; }.booking-content { padding: 24px 4% 55px; }.booking-layout { grid-template-columns: 1fr; }.booking-room-image { height: 240px; }.booking-card { padding: 22px; }.payment-card { padding: 20px; }.payment-room { grid-template-columns: 1fr; }.payment-room-image { width: 100%; height: 190px; }.payment-actions { flex-direction: column; }
 }
 
@@ -558,6 +558,32 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   body:has(.admin-dashboard) {
     max-width: 100%;
     overflow-x: hidden;
+  }
+  .footer {
+    min-height: 150px;
+    padding: 22px 4%;
+    align-items: flex-start;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .footer-brand {
+    max-width: 135px;
+  }
+  .footer-brand p {
+    max-width: 120px;
+    line-height: 1.45;
+  }
+  .footer-links {
+    width: auto;
+    grid-template-columns: repeat(2, minmax(90px, 1fr));
+    gap: 12px 18px;
+  }
+  .footer-links div {
+    min-width: 90px;
+  }
+  .footer-links div:last-child {
+    grid-column: 1 / -1;
   }
   .dashboard-page.admin-dashboard {
     display: block;
