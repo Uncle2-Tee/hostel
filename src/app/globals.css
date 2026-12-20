@@ -501,7 +501,6 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   .hostel-grid, .room-grid, .rooms-list { grid-template-columns: 1fr 1fr; }.review-section { grid-template-columns: 1fr; }.review-card { justify-self: start; }.footer { gap: 24px; }.footer-links { grid-template-columns: repeat(3, 120px); }.dashboard-page { grid-template-columns: 76px 1fr; }.dashboard-sidebar { padding: 18px 12px; }.dashboard-sidebar .brand > span:last-child { display: none; }.dashboard-sidebar .brand-mark { margin:auto; }.sidebar-nav a span { display:none; }.sidebar-nav a { justify-content:center; }.metric-grid { grid-template-columns: 1fr 1fr; }.dashboard-panels { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {
-  .home-footer { display: none; }
   .signin-card { padding: 32px 22px 26px; border-radius: 24px; }
   .login-brand-mark { width: 78px; height: 78px; margin-bottom: 18px; border-radius: 24px; }
   .signin-page::before, .signin-page::after { width: 220px; height: 220px; }

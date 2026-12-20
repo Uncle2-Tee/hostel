@@ -27,12 +27,6 @@ export default function Home() {
           <h1>Find a place to call <em>home.</em></h1>
           <p>Explore our rooms, check real-time availability, and reserve your space with confidence.</p>
 
-          <div className="hero-actions">
-            <Link href="/rooms" className="btn btn-primary">
-              Browse available rooms <ArrowRight size={17} />
-            </Link>
-            <Link href="/how-it-works" className="btn btn-ghost">How it works</Link>
-          </div>
           <div className="hero-hostel-location">
             <MapPin size={17} aria-hidden="true" />
             <span><strong>Golden Heights</strong> · East Legon, Accra</span>
@@ -46,6 +40,12 @@ export default function Home() {
               <div className="stars"><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /><Star size={13} fill="currentColor" /></div>
               <p>Trusted by 12,000+ students</p>
             </div>
+          </div>
+          <div className="hero-actions">
+            <Link href="/rooms" className="btn btn-primary">
+              Browse available rooms <ArrowRight size={17} />
+            </Link>
+            <Link href="/how-it-works" className="btn btn-ghost">How it works</Link>
           </div>
         </div>
 
