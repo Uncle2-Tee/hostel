@@ -15,6 +15,18 @@ function getRoomStatus(bedSpaces, availableSpaces) {
   return "unavailable";
 }
 
+function getAvailabilityErrorMessage(error) {
+  const errorCode =
+    typeof error?.code === "string"
+      ? error.code
+      : typeof error?.name === "string"
+        ? error.name
+        : "unknown";
+  const diagnostic =
+    process.env.NODE_ENV === "development" ? ` (${errorCode})` : "";
+  return `Could not load live room availability.${diagnostic}`;
+}
+
 export async function GET() {
   await connection();
   if (!process.env.DATABASE_URL) {
@@ -129,6 +141,9 @@ export async function GET() {
     return response;
   } catch (error) {
     console.error("Could not load live room availability:", error);
-    return NextResponse.json({ error: "Could not load live room availability." }, { status: 503 });
+    return NextResponse.json(
+      { error: getAvailabilityErrorMessage(error) },
+      { status: 503 }
+    );
   }
 }

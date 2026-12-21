@@ -471,6 +471,7 @@ export async function getAdminDashboardSectionData(admin, requestedPeriodId, sec
       select: {
         id: true,
         roomId: true,
+        requesterName: true,
         title: true,
         description: true,
         status: true,

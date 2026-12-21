@@ -454,7 +454,7 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .student-portal .section-kicker { margin-bottom: 4px; }
 .student-portal h1 { margin-bottom: 0; font-size: 34px; }
 .student-portal .info-intro { margin: 8px 0 20px; }
-.student-maintenance-layout { max-width: 720px; display: grid; grid-template-columns: 1fr; align-items: start; gap: 18px; }
+.student-maintenance-layout { width: 100%; max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr); align-items: start; gap: 18px; }
 .student-maintenance-alert { grid-column: 1 / -1; }
 .student-maintenance-card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: white; }
 .student-maintenance-card h2 { margin: 0; color: var(--navy); font-size: 19px; }
@@ -465,6 +465,14 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .student-maintenance-form input, .student-maintenance-form select { height: 40px; }
 .student-maintenance-form textarea { resize: vertical; }
 .student-maintenance-form .btn { justify-self: end; min-width: 88px; }
+.student-maintenance-status-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.student-maintenance-status-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.student-maintenance-status-detail { display: grid; gap: 5px; min-width: 0; color: var(--navy); font-size: 13px; }
+.student-maintenance-status-detail strong { overflow-wrap: anywhere; }
+.student-maintenance-status-detail small { color: var(--muted); font-size: 11px; }
+.student-maintenance-status-badge { flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; color: #475569; background: #f1f5f9; font-size: 11px; font-weight: 700; }
+.student-maintenance-status-badge.status-under_review { color: #854d0e; background: #fef9c3; }
+.student-maintenance-status-badge.status-resolved { color: #166534; background: #dcfce7; }
 .student-form-message, .student-form-notice { margin: 0; padding: 10px 12px; border: 1px solid #f1c9c6; border-radius: 8px; color: #9c2820; background: #fff6f5; font-size: 12px; line-height: 1.5; }
 .student-form-notice { border-color: #b8dfc9; color: #126b47; background: #f0fbf4; }
 .student-portal-message { margin: 18px 0 0; color: #697386; font-size: 13px; line-height: 1.6; }

@@ -303,16 +303,17 @@ model Payment {
 }
 
 model MaintenanceRequest {
-  id          String            @id @default(cuid())
-  roomId      String?
-  studentId   String?
-  title       String
-  description String
-  status      MaintenanceStatus @default(SUBMITTED)
-  priority    String            @default("MEDIUM")
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  student     User?             @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  id            String            @id @default(cuid())
+  roomId        String?
+  studentId     String?
+  requesterName String?
+  title         String
+  description   String
+  status        MaintenanceStatus @default(SUBMITTED)
+  priority      String            @default("MEDIUM")
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  student       User?             @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
   @@index([roomId, status])
   @@index([studentId, createdAt])

@@ -859,7 +859,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                       </Fragment>
                     ))}
                   </DataTable>
-                ) : <EmptyState>No current residents have a paid booking and active hostel allocation.</EmptyState>}
+                ) : <EmptyState>No student have an active hostel allocation.</EmptyState>}
               </section>
             )}
 
@@ -920,7 +920,11 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                     {data.maintenanceRequests.map((request) => (
                       <tr key={request.id}>
                         <td><strong>{request.title}</strong><small className="admin-table-detail">{request.description}</small></td>
-                        <td>{request.student ? `${request.student.firstName} ${request.student.lastName}` : "Public request"}</td>
+                        <td>
+                          {request.student
+                            ? `${request.student.firstName} ${request.student.lastName}`
+                            : request.requesterName || "Public request"}
+                        </td>
                         <td>{request.room?.number ? `Room ${request.room.number}` : "Not specified"}</td>
                         <td><Status value={request.status} /></td>
                         <td>

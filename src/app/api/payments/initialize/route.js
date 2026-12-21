@@ -450,6 +450,7 @@ export async function POST(request) {
       console.error("Paystack initialization response was rejected:", {
         httpStatus: response.status,
         reason: rejectionReason,
+        providerMessage: typeof result?.message === "string" ? result.message : null,
       });
       const error =
         response.status === 401 || response.status === 403

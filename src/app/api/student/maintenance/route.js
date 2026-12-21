@@ -31,7 +31,15 @@ function accessErrorResponse(error, fallback, logMessage) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   console.error(logMessage, error);
-  return NextResponse.json({ error: fallback }, { status: 503 });
+  const errorCode =
+    typeof error?.code === "string"
+      ? error.code
+      : typeof error?.name === "string"
+        ? error.name
+        : "unknown";
+  const diagnostic =
+    process.env.NODE_ENV === "development" ? ` (${errorCode})` : "";
+  return NextResponse.json({ error: `${fallback}${diagnostic}` }, { status: 503 });
 }
 
 export async function GET() {
@@ -127,12 +135,21 @@ export async function POST(request) {
   }
 
   const roomId = body?.roomId;
+  const requesterName = typeof body?.requesterName === "string"
+    ? body.requesterName.trim()
+    : "";
   const title = typeof body?.title === "string" ? body.title.trim() : "";
   const description = typeof body?.description === "string" ? body.description.trim() : "";
   const priority = body?.priority ?? "MEDIUM";
   const isPublicRequest = body?.public === true;
 
   if (isPublicRequest) {
+    if (requesterName.length < 2 || requesterName.length > 161) {
+      return NextResponse.json(
+        { error: "Enter your full name." },
+        { status: 400 }
+      );
+    }
     if (description.length < 10 || description.length > 2000) {
       return NextResponse.json(
         { error: "Describe the maintenance problem in 10 to 2000 characters." },
@@ -161,11 +178,12 @@ export async function POST(request) {
       const maintenanceRequest = await prisma.maintenanceRequest.create({
         data: {
           roomId: room.id,
+          requesterName,
           title: description.length <= 100 ? description : `${description.slice(0, 97)}...`,
           description,
           priority: "MEDIUM",
         },
-        select: { id: true, title: true, status: true, createdAt: true },
+        select: { id: true, title: true, requesterName: true, status: true, createdAt: true },
       });
       return NextResponse.json({ maintenanceRequest }, { status: 201 });
     } catch (error) {
