@@ -73,30 +73,38 @@ export async function POST(request) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Enter your email or admin username and password." },
+      { error: "Enter your email address or username and password." },
       { status: 400 }
     );
   }
 
-  const identifier = typeof body.identifier === "string"
-    ? body.identifier.trim()
-    : typeof body.email === "string"
-      ? body.email.trim()
+  const isEmailField = typeof body.email === "string";
+  const identifier = isEmailField
+    ? body.email.trim()
+    : typeof body.identifier === "string"
+      ? body.identifier.trim()
       : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const isEmail = identifier.includes("@");
+  const identifierLabel = isEmail ? "Email" : "Username";
   const rememberMe = body.rememberMe === true;
   const sessionMaxAgeSeconds = rememberMe
     ? SESSION_MAX_AGE_SECONDS
     : SESSION_NON_REMEMBERED_MAX_AGE_SECONDS;
-  if (!identifier || !password || identifier.length > 254 || password.length > 128) {
+  if (
+    !identifier ||
+    !password ||
+    identifier.length > 254 ||
+    password.length > 128 ||
+    (isEmailField && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier))
+  ) {
     return NextResponse.json(
-      { error: "Enter a valid email or admin username and password." },
+      { error: "Enter a valid email address or username and password." },
       { status: 400 }
     );
   }
 
   try {
-    const isEmail = identifier.includes("@");
     const normalizedIdentifier = identifier.toLowerCase();
     const configuredAdminUsername = process.env.ADMIN_USERNAME?.trim().toLowerCase();
     const configuredAdminPassword = process.env.ADMIN_PASSWORD;
@@ -110,7 +118,7 @@ export async function POST(request) {
     ) {
       if (!secureStringEqual(password, configuredAdminPassword)) {
         return NextResponse.json(
-          { error: "Email/username or password is incorrect." },
+          { error: `${identifierLabel} or password is incorrect.` },
           { status: 401 }
         );
       }
@@ -118,7 +126,7 @@ export async function POST(request) {
       ({ user, adminMembership } = await provisionConfiguredAdmin(configuredAdminUsername));
       if (!user) {
         return NextResponse.json(
-          { error: "Email/username or password is incorrect." },
+          { error: `${identifierLabel} or password is incorrect.` },
           { status: 401 }
         );
       }
@@ -128,7 +136,7 @@ export async function POST(request) {
         : await prisma.user.findUnique({ where: { username: normalizedIdentifier } });
       if (!user || user.status !== "ACTIVE" || !verifyPassword(password, user.passwordHash)) {
         return NextResponse.json(
-          { error: "Email/username or password is incorrect." },
+          { error: `${identifierLabel} or password is incorrect.` },
           { status: 401 }
         );
       }
@@ -143,7 +151,7 @@ export async function POST(request) {
       });
       if (isEmail ? adminMembership : !adminMembership) {
         return NextResponse.json(
-          { error: "Email/username or password is incorrect." },
+          { error: `${identifierLabel} or password is incorrect.` },
           { status: 401 }
         );
       }

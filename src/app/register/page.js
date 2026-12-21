@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Eye, EyeOff, IdCard, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { ArrowRight, Building2, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -23,7 +23,6 @@ export default function RegisterPage() {
         body: JSON.stringify({
           fullName: form.get("fullName"),
           email: form.get("email"),
-          studentNumber: form.get("studentNumber"),
           password: form.get("password"),
         }),
       });
@@ -50,10 +49,6 @@ export default function RegisterPage() {
             <input name="fullName" autoComplete="name" maxLength={161} required aria-label="Full name" placeholder="Full name" />
           </div>
           <div className="login-input-wrap">
-            <IdCard className="login-input-icon" size={21} aria-hidden="true" />
-            <input name="studentNumber" maxLength={80} required aria-label="Student ID" placeholder="Student ID" />
-          </div>
-          <div className="login-input-wrap">
             <Mail className="login-input-icon" size={21} aria-hidden="true" />
             <input name="email" type="email" autoComplete="email" maxLength={254} required aria-label="Email address" placeholder="Email address" />
           </div>
@@ -73,7 +68,6 @@ export default function RegisterPage() {
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <p className="registration-note">Your student ID is collected for accommodation records and is not institution-verified yet.</p>
           {error && <p className="form-message" role="alert">{error}</p>}
           <button type="submit" className="btn btn-primary login-submit" disabled={loading}>
             <span>{loading ? "Creating account…" : "Create account"}</span>

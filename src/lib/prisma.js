@@ -9,7 +9,7 @@ const prismaOptions = {
 function withConnectionPoolDefaults(url) {
   try {
     const urlWithPoolSettings = new URL(url);
-    urlWithPoolSettings.searchParams.set("connection_limit", "1");
+    urlWithPoolSettings.searchParams.set("connection_limit", "5");
     urlWithPoolSettings.searchParams.set("pool_timeout", "30");
     urlWithPoolSettings.searchParams.set("connect_timeout", "15");
     return urlWithPoolSettings.toString();

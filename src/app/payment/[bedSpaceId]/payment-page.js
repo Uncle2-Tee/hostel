@@ -21,6 +21,13 @@ function paymentStatusUrl(result, reference) {
   return `/payment/status?${params}`;
 }
 
+function isValidPaymentEmail(value) {
+  const email = value.trim();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+  const topLevelDomain = email.split("@")[1].split(".").pop().toLowerCase();
+  return !["local", "localhost", "test", "invalid", "example"].includes(topLevelDomain);
+}
+
 export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const router = useRouter();
   const [listing, setListing] = useState(null);
@@ -30,6 +37,8 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [requiresPaymentEmail, setRequiresPaymentEmail] = useState(false);
+  const [paymentEmail, setPaymentEmail] = useState("");
   const activeBookingReference = bookingReference;
   const [activePaymentReference, setActivePaymentReference] = useState("");
   const room = listing?.room;
@@ -102,6 +111,10 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   async function submitPayment(event) {
     event.preventDefault();
     if (!listing || submitting) return;
+    if (requiresPaymentEmail && !isValidPaymentEmail(paymentEmail)) {
+      setMessage("Enter a valid email address for your payment receipt.");
+      return;
+    }
 
     setSubmitting(true);
     setMessage("");
@@ -110,6 +123,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(paymentEmail.trim() ? { customerEmail: paymentEmail.trim() } : {}),
           ...(activeBookingReference && !directPayment
             ? { bookingReference: activeBookingReference }
             : {
@@ -128,6 +142,12 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         return;
       }
       if (!paymentResponse.ok) {
+        if (
+          paymentResult.code === "PAYSTACK_EMAIL_REQUIRED" ||
+          paymentResult.code === "PAYSTACK_EMAIL_REJECTED"
+        ) {
+          setRequiresPaymentEmail(true);
+        }
         throw new Error(paymentResult.error || "Could not start the payment.");
       }
 
@@ -208,6 +228,21 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const reservationNotOwned = bedSpace?.status === "reserved" && !hasActiveBooking;
   const image =
     typeof room?.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
+  const paymentEmailField = requiresPaymentEmail && (
+    <label>
+      Email for payment receipt
+      <input
+        name="customerEmail"
+        type="email"
+        autoComplete="email"
+        maxLength={254}
+        required
+        value={paymentEmail}
+        onChange={(event) => setPaymentEmail(event.target.value)}
+        placeholder="you@example.com"
+      />
+    </label>
+  );
 
   if (loading) {
     return <BookingPageSkeleton loadingLabel="Loading payment details" />;
@@ -269,6 +304,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                   We hold this bed for {DIRECT_CHECKOUT_HOLD_MINUTES} minutes while you complete Paystack; if checkout is cancelled or expires, it returns to availability.
                 </p>
                 {message && <p className="booking-message" role="alert">{message}</p>}
+                {paymentEmailField}
                 <button className="btn btn-primary" type="button" onClick={submitPayment} disabled={submitting}>
                   {submitting ? "Opening Paystack checkout…" : `Pay now · GHS ${bedSpace.price.toLocaleString()}`}
                 </button>
@@ -299,6 +335,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                       : "We found your active reservation. Continue to Paystack to make the payment."}
                 </p>
                 {message && <p className="booking-message" role="alert">{message}</p>}
+                {paymentEmailField}
                 <button className="btn btn-primary" type="submit" disabled={submitting}>
                   {submitting
                     ? activePaymentReference ? "Verifying payment…" : "Opening Paystack checkout…"

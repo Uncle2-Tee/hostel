@@ -11,6 +11,17 @@ function paymentReference() {
   return `HS-PAY-${Date.now().toString(36).toUpperCase()}-${randomBytes(12).toString("hex").toUpperCase()}`;
 }
 
+function isValidPaystackEmail(value) {
+  if (typeof value !== "string") return false;
+  const email = value.trim();
+  if (
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) return false;
+  const topLevelDomain = email.split("@")[1].split(".").pop().toLowerCase();
+  return !["local", "localhost", "test", "invalid", "example"].includes(topLevelDomain);
+}
+
 function activeBookingConditions(now) {
   return [
     { status: "CONFIRMED" },
@@ -201,6 +212,20 @@ export async function POST(request) {
     return NextResponse.json({ error: "Enter a valid booking reference." }, { status: 400 });
   }
 
+  const requestedPaymentEmail =
+    typeof body.customerEmail === "string" ? body.customerEmail.trim() : "";
+  const paymentEmail = requestedPaymentEmail ||
+    (typeof user.email === "string" ? user.email.trim() : "");
+  if (!isValidPaystackEmail(paymentEmail)) {
+    return NextResponse.json(
+      {
+        error: "Enter a valid email address for Paystack to send your payment receipt.",
+        code: "PAYSTACK_EMAIL_REQUIRED",
+      },
+      { status: 400 }
+    );
+  }
+
   const bookingReference = body.bookingReference;
   const bedSpaceId = body.bedSpaceId;
   const isDirectPayment = body.paymentMode === "direct";
@@ -354,8 +379,8 @@ export async function POST(request) {
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        maxWait: 5000,
-        timeout: 10000,
+        maxWait: 15000,
+        timeout: 20000,
       }
     );
     payment = setup.payment;
@@ -368,6 +393,13 @@ export async function POST(request) {
     }
     if (error?.code === "P2034") {
       return NextResponse.json({ error: "A payment is already being prepared. Please try again." }, { status: 409 });
+    }
+    if (error?.code === "P2028") {
+      console.error("Payment preparation transaction timed out:", error);
+      return NextResponse.json(
+        { error: "The database is busy preparing this payment. No Paystack checkout was started; please try again shortly." },
+        { status: 503 }
+      );
     }
     if (
       error?.code === "P1017" ||
@@ -382,7 +414,18 @@ export async function POST(request) {
       );
     }
     console.error("Could not prepare payment:", error);
-    return NextResponse.json({ error: "Could not prepare the payment. Please try again." }, { status: 503 });
+    const errorCode =
+      typeof error?.code === "string"
+        ? error.code
+        : typeof error?.name === "string"
+          ? error.name
+          : "unknown";
+    const diagnostic =
+      process.env.NODE_ENV === "development" ? ` (${errorCode})` : "";
+    return NextResponse.json(
+      { error: `Could not prepare the payment. Please try again.${diagnostic}` },
+      { status: 503 }
+    );
   }
 
   if (payment.accessCode) {
@@ -401,7 +444,7 @@ export async function POST(request) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        email: user.email,
+        email: paymentEmail,
         amount: payment.amountMinor,
         currency: payment.currency,
         reference: payment.reference,
@@ -456,9 +499,19 @@ export async function POST(request) {
         response.status === 401 || response.status === 403
           ? "Paystack rejected the configured key. Check that the secret key is active for this environment."
           : response.status === 400
-            ? "Paystack rejected the payment details. Check the reservation and account configuration."
+            ? /email/i.test(result?.message ?? "")
+              ? "Paystack rejected the email address. Enter a valid email address for your payment receipt and try again."
+              : "Paystack rejected the payment details. Check the reservation and account configuration."
             : "Paystack could not start the payment. Please try again.";
-      return NextResponse.json({ error }, { status: 502 });
+      return NextResponse.json(
+        {
+          error,
+          ...(response.status === 400 && /email/i.test(result?.message ?? "")
+            ? { code: "PAYSTACK_EMAIL_REJECTED" }
+            : {}),
+        },
+        { status: 502 }
+      );
     }
 
     await prisma.payment.update({

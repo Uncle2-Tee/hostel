@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
+const globalForReservations = globalThis;
+
 async function expireExpiredBookings() {
   return prisma.$transaction(
     async (transaction) => {
@@ -64,17 +66,27 @@ async function expireExpiredBookings() {
     },
     {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      maxWait: 5000,
+      maxWait: 15000,
       timeout: 20000,
     }
   );
 }
 
-export async function expireReservations() {
+async function expireExpiredBookingsWithRetry() {
   try {
     return await expireExpiredBookings();
   } catch (error) {
     if (error?.code !== "P2034") throw error;
     return expireExpiredBookings();
   }
+}
+
+export function expireReservations() {
+  if (!globalForReservations.reservationExpirationRequest) {
+    globalForReservations.reservationExpirationRequest =
+      expireExpiredBookingsWithRetry().finally(() => {
+        globalForReservations.reservationExpirationRequest = undefined;
+      });
+  }
+  return globalForReservations.reservationExpirationRequest;
 }

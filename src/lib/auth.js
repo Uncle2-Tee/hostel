@@ -1,9 +1,10 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { io } from "next/cache";
+import { SESSION_COOKIE } from "./auth-constants";
 import { prisma } from "@/lib/prisma";
 
-export const SESSION_COOKIE = "hostelsync_session";
+export { SESSION_COOKIE };
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 export const SESSION_NON_REMEMBERED_MAX_AGE_SECONDS = 60 * 60 * 24;
 

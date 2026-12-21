@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Menu, X } from "lucide-react";
+import { Building2, LogOut, Menu, X } from "lucide-react";
 
 export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const pathname = usePathname();
 
   const navItems = [
@@ -18,6 +20,22 @@ export default function SiteHeader() {
 
   function closeMenu() {
     setMenuOpen(false);
+  }
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError("");
+
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not sign out.");
+      window.location.replace("/login");
+    } catch (error) {
+      setSignOutError(error.message || "Could not sign out.");
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -49,13 +67,18 @@ export default function SiteHeader() {
           );
         })}
         <div className="mobile-nav-actions">
-          <Link href="/login" className="btn btn-ghost" onClick={closeMenu}>Log in</Link>
-          <Link href="/register" className="btn btn-primary" onClick={closeMenu}>Get started</Link>
+          <button className="btn btn-ghost site-header-logout" type="button" onClick={signOut} disabled={signingOut}>
+            <LogOut size={16} aria-hidden="true" />
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </div>
       </nav>
       <div className="header-actions">
-        <Link href="/login" className="btn btn-ghost">Log in</Link>
-        <Link href="/register" className="btn btn-primary">Get started</Link>
+        {signOutError && <span className="site-header-error" role="alert">{signOutError}</span>}
+        <button className="btn btn-ghost site-header-logout" type="button" onClick={signOut} disabled={signingOut}>
+          <LogOut size={16} aria-hidden="true" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
         <button
           className="menu-button"
           type="button"

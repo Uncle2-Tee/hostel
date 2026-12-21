@@ -66,6 +66,8 @@ img { display: block; max-width: 100%; }
 .nav-links a:hover { color: var(--navy); }
 .mobile-nav-actions { display: none; }
 .header-actions { display: flex; align-items: center; gap: 8px; }
+.site-header-logout { gap: 8px; }
+.site-header-error { max-width: 180px; color: #b42318; font-size: 11px; line-height: 1.4; }
 .btn { height: 42px; padding: 0 18px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; border: 0; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, background .12s ease, color .12s ease, border-color .12s ease; }
 form .btn { height: 38px; padding: 0 14px; font-size: 13px; }
 form input::placeholder, form textarea::placeholder { font-size: 12px; }
@@ -76,6 +78,10 @@ form input::placeholder, form textarea::placeholder { font-size: 12px; }
 .btn-ghost { background: transparent; color: var(--navy); border: 1px solid transparent; }
 .btn-ghost:hover { border-color: var(--line); background: #f1f5f3; transform: translateY(-1px); box-shadow: 0 6px 14px rgba(11,31,58,.08); }
 .btn-ghost:active { background: #e5ebe7; transform: translateY(1px) scale(.985); box-shadow: none; }
+.site-header-logout { border-color: #fecaca; border-radius: 999px; color: #991b1b; background: #fff7f7; }
+.site-header-logout:hover { border-color: #fca5a5; color: #7f1d1d; background: #fef2f2; box-shadow: 0 4px 10px rgba(153,27,27,.08); }
+.site-header-logout:active { border-color: #fca5a5; color: #7f1d1d; background: #fee2e2; box-shadow: none; }
+.site-header-logout:disabled { opacity: .65; cursor: wait; }
 .btn:focus-visible, button:focus-visible, .reserve-button:focus-visible, .menu-button:focus-visible, .admin-link-button:focus-visible {
   outline: 3px solid rgba(22,163,74,.34);
   outline-offset: 3px;
@@ -205,11 +211,9 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .signin-card .login-input-wrap input:focus { border-color: #4ade80; box-shadow: 0 0 0 3px rgba(22,163,74,.15), 0 8px 20px rgba(22,101,52,.08); }
 .login-input-icon { position: absolute; left: 18px; z-index: 1; color: #477354; pointer-events: none; }
 .signin-aux { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
-.signin-card .signin-aux label.signin-options { margin: 0; }
+.signin-aux-email-only { justify-content: flex-end; }
 .signin-aux > a { color: #15803d; font-size: 13px; font-weight: 750; }
 .signin-aux > a:hover, .forgot-links button:hover, .forgot-back-link a:hover { color: #14532d; text-decoration: underline; }
-.signin-card label.signin-options { display: flex; align-items: center; gap: 9px; margin: 18px 0 0; color: #334b3c; font-size: 13px; font-weight: 600; cursor: pointer; }
-.signin-card .signin-options input { width: 18px; height: 18px; margin: 0; accent-color: #16a34a; cursor: pointer; }
 .signin-card .login-submit { position: relative; height: 54px; margin-top: 22px; border-radius: 999px; color: white; background: linear-gradient(110deg, #4ade80 0%, #16a34a 56%, #166534 100%); box-shadow: 0 12px 24px rgba(22,101,52,.25), inset 0 1px 1px rgba(255,255,255,.5); font-size: 15px; }
 .signin-card .login-submit:hover { background: linear-gradient(110deg, #22c55e 0%, #15803d 56%, #14532d 100%); transform: translateY(-1px); }
 .signin-card .login-submit:disabled { opacity: .7; cursor: wait; }
@@ -275,10 +279,10 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 }
 .admin-sidebar .sidebar-nav button.active::before { content: ""; position: absolute; left: -16px; width: 3px; height: 24px; border-radius: 0 4px 4px 0; background: #86efac; }
 .admin-sidebar .sidebar-nav button:focus-visible { outline: 2px solid #86efac; outline-offset: 2px; }
-.admin-sidebar .admin-sign-out { width: fit-content; min-height: 44px; margin-top: auto; margin-left: 32px; align-self: flex-start; padding: 0 14px; border: 1px solid rgba(22,163,74,.42); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; color: white; background: var(--emerald); font: inherit; font-size: 13px; font-weight: 650; text-align: center; cursor: pointer; white-space: nowrap; transition: transform .12s ease, background .12s ease, border-color .12s ease, box-shadow .12s ease; }
-.admin-sidebar .admin-sign-out:hover { border-color: #15803d; background: #15803d; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(22,163,74,.22); }
-.admin-sidebar .admin-sign-out:active { background: #166534; transform: translateY(1px) scale(.985); box-shadow: none; }
-.admin-sidebar .admin-sign-out:focus-visible { outline: 2px solid #9ed7c5; outline-offset: 2px; }
+.admin-sidebar .admin-sign-out { width: fit-content; min-height: 44px; margin-top: auto; margin-left: 32px; align-self: flex-start; padding: 0 14px; border: 1px solid rgba(248,113,113,.42); border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fecaca; background: rgba(180,35,24,.14); font: inherit; font-size: 13px; font-weight: 650; text-align: center; cursor: pointer; white-space: nowrap; transition: transform .12s ease, background .12s ease, border-color .12s ease, box-shadow .12s ease; }
+.admin-sidebar .admin-sign-out:hover { border-color: #ef4444; color: white; background: #b42318; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(180,35,24,.2); }
+.admin-sidebar .admin-sign-out:active { background: #991b1b; transform: translateY(1px) scale(.985); box-shadow: none; }
+.admin-sidebar .admin-sign-out:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }
 .admin-sidebar .admin-sign-out:disabled { opacity: .7; cursor: wait; }
 .admin-sidebar .admin-sign-out-loading { cursor: default; }
 .admin-header-actions { display: flex; align-items: center; gap: 10px; }
@@ -504,6 +508,8 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 
 @media (max-width: 900px) {
   .nav-links { display: none; position: absolute; top: 76px; left: 0; right: 0; padding: 8px 5.5% 12px; flex-direction: column; align-items: stretch; gap: 0; background: white; border-bottom: 1px solid var(--line); box-shadow: 0 12px 20px rgba(11,31,58,.08); }.nav-links.open { display: flex; }.menu-button { display: flex; }.header-actions .btn { display: none; }.mobile-nav-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }.mobile-nav-actions .btn { flex: 1; }
+  .mobile-nav-actions { justify-content: flex-end; }
+  .mobile-nav-actions .site-header-logout { width: fit-content; flex: 0 0 auto; margin-left: auto; }
   .nav-links > a { width: 100%; min-height: 46px; padding: 0; border: 0; border-bottom: 1px solid #edf0f3; border-radius: 0; display: flex; align-items: center; background: transparent; box-shadow: none; }
   .nav-links > a:last-of-type { border-bottom: 0; }
   .nav-links > a:hover { color: var(--emerald); background: transparent; }
@@ -718,11 +724,19 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
   }
   .admin-mobile-menu .admin-mobile-menu-signout {
     grid-column: 1 / -1;
+    justify-self: end;
+    width: fit-content;
+    min-height: 38px;
+    margin-top: 8px;
+    padding: 0 12px;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
     justify-content: center;
-    border: 0;
+    gap: 8px;
     color: #b42318;
-    background: transparent;
+    background: #fff7f7;
   }
+  .admin-mobile-menu .admin-mobile-menu-signout:hover { border-color: #fca5a5; color: #991b1b; background: #fef2f2; }
   .admin-mobile-menu-signout:disabled {
     opacity: .65;
   }
@@ -741,16 +755,17 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
     display: none;
     min-height: 38px;
     padding: 0 10px;
-    border: 1px solid rgba(22,163,74,.42);
-    border-radius: 8px;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
     align-items: center;
     gap: 6px;
-    color: white;
-    background: var(--emerald);
+    color: #991b1b;
+    background: #fff7f7;
     font: inherit;
     font-size: 11px;
     font-weight: 700;
   }
+  .admin-mobile-signout:hover { border-color: #fca5a5; color: #7f1d1d; background: #fef2f2; }
   .admin-dashboard .dashboard-main {
     padding: calc(84px + env(safe-area-inset-top)) 12px 40px;
   }

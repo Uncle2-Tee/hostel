@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Building2, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
+import { ArrowRight, Building2, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { LoginPageSkeleton } from "@/components/page-skeletons";
 
 export default function LoginPage() {
@@ -33,19 +33,24 @@ function LoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          identifier: form.get("identifier"),
+          ...(isAdminLogin
+            ? { identifier: form.get("identifier") }
+            : { email: form.get("email") }),
           password: form.get("password"),
-          rememberMe: form.get("rememberMe") === "on",
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not sign in.");
 
+      const requestedDestination =
+        nextPath?.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : "/";
       const destination = result.isAdmin
         ? "/dashboard"
-        : nextPath?.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : "/rooms";
+        : requestedDestination === "/dashboard" || requestedDestination === "/admin"
+          ? "/"
+          : requestedDestination;
       router.replace(destination);
     } catch (requestError) {
       setError(requestError.message);
@@ -62,14 +67,18 @@ function LoginForm() {
           <h1>{isAdminLogin ? "Welcome Back, Admin" : "Welcome Back"}</h1>
           <p className="login-subtitle">Sign in to continue</p>
           <div className="login-input-wrap">
-            <UserRound className="login-input-icon" size={21} aria-hidden="true" />
+            {isAdminLogin ? (
+              <UserRound className="login-input-icon" size={21} aria-hidden="true" />
+            ) : (
+              <Mail className="login-input-icon" size={21} aria-hidden="true" />
+            )}
             <input
-              name="identifier"
-              type="text"
-              autoComplete="username"
+              name={isAdminLogin ? "identifier" : "email"}
+              type={isAdminLogin ? "text" : "email"}
+              autoComplete={isAdminLogin ? "username" : "email"}
               required
-              aria-label={isAdminLogin ? "Admin username" : "Username or Email"}
-              placeholder={isAdminLogin ? "Admin username" : "Username or Email"}
+              aria-label={isAdminLogin ? "Admin username" : "Email address"}
+              placeholder={isAdminLogin ? "Admin username" : "Email address"}
             />
           </div>
           <div className="login-input-wrap password-field">
@@ -87,11 +96,7 @@ function LoginForm() {
             </button>
           </div>
           {!isAdminLogin && (
-            <div className="signin-aux">
-              <label className="signin-options">
-                <input name="rememberMe" type="checkbox" />
-                <span>Remember Me</span>
-              </label>
+            <div className="signin-aux signin-aux-email-only">
               <Link href="/forgot-password">Forgot Password?</Link>
             </div>
           )}
@@ -100,7 +105,7 @@ function LoginForm() {
             <span>{loading ? "Signing in…" : "Login"}</span>
             <span className="login-submit-arrow"><ArrowRight size={21} /></span>
           </button>
-          {!isAdminLogin && (
+          {!isAdminLogin ? (
             <p>
               New to HostelSync?{" "}
               <Link
@@ -115,6 +120,10 @@ function LoginForm() {
               >
                 Create a student account
               </Link>
+            </p>
+          ) : (
+            <p>
+              Student? <Link href="/login">Sign in with your email</Link>
             </p>
           )}
         </form>

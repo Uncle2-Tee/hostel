@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
   createSessionToken,
@@ -30,10 +31,9 @@ export async function POST(request) {
       ? body.lastName.trim()
       : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const studentNumber =
-    typeof body.studentNumber === "string" ? body.studentNumber.trim() : "";
   const institution = typeof body.institution === "string" ? body.institution.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const studentNumber = `STU-${randomBytes(16).toString("hex").toUpperCase()}`;
 
   if (
     firstName.length < 1 ||
@@ -43,8 +43,6 @@ export async function POST(request) {
     (fullName.length > 0 && fullName.length > 161) ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
     email.length > 254 ||
-    studentNumber.length < 1 ||
-    studentNumber.length > 80 ||
     institution.length > 160 ||
     password.length < 8 ||
     password.length > 128
@@ -97,7 +95,7 @@ export async function POST(request) {
   } catch (error) {
     if (error?.code === "P2002") {
       return NextResponse.json(
-        { error: "That email address or student number is already registered." },
+        { error: "That email address is already registered." },
         { status: 409 }
       );
     }
