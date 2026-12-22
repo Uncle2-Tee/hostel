@@ -682,11 +682,11 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             {section === "overview" && (
               <>
                 <div className="metric-grid admin-metrics">
+                  <article className="metric-card"><span>Payments received</span><strong>{money(stats.paidAmountMinor)}</strong><small>{stats.paidPaymentCount} received · {stats.openPaymentCount} open records</small></article>
                   <article className="metric-card"><span>Rooms</span><strong>{stats.rooms}</strong><small>{stats.capacity} total bed spaces</small></article>
                   <article className="metric-card"><span>Available spaces</span><strong>{stats.availableSpaces}</strong><small>{stats.reservedSpaces} reserved · {stats.paidSpaces} paid</small></article>
                   <article className="metric-card"><span>Students in period</span><strong>{stats.students}</strong><small>With a booking for {data.selectedPeriodName || "all periods"}</small></article>
                   <article className="metric-card"><span>Active bookings</span><strong>{stats.activeBookings}</strong><small>Reserved or confirmed</small></article>
-                  <article className="metric-card"><span>Payments received</span><strong>{money(stats.paidAmountMinor)}</strong><small>{stats.paidPaymentCount} received · {stats.openPaymentCount} open records</small></article>
                   <article className="metric-card"><span>Open maintenance</span><strong>{stats.openMaintenance}</strong><small>Requests needing attention</small></article>
                 </div>
               </>
