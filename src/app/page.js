@@ -7,7 +7,6 @@ import { rooms } from "@/data/hostels";
 import {
   ArrowRight,
   MapPin,
-  ShieldCheck,
   Star,
 } from "lucide-react";
 
@@ -23,7 +22,7 @@ export default function Home() {
 
       <section className="hero">
         <div className="hero-copy">
-          <div className="eyebrow"><ShieldCheck size={15} /> Verified student accommodation</div>
+          <div className="hero-verification"><span>Verified</span> student accommodation</div>
           <h1>Find a place to call <em>home.</em></h1>
           <p>Explore our rooms, check real-time availability, and reserve your space with confidence.</p>
 
