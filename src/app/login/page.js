@@ -107,7 +107,7 @@ function LoginForm() {
           </button>
           {!isAdminLogin ? (
             <p>
-              New to HostelSync?{" "}
+              New to Tripple Blessed Hostel?{" "}
               <Link
                 href="/register"
                 onClick={(event) => {

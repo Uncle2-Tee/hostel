@@ -39,7 +39,7 @@ async function provisionConfiguredAdmin(username) {
       email: `${emailAlias}@admin.hostelsync.local`,
       username,
       passwordHash: hashPassword(randomBytes(32).toString("base64url")),
-      firstName: "HostelSync",
+      firstName: "Tripple Blessed Hostel",
       lastName: "Administrator",
     },
   });

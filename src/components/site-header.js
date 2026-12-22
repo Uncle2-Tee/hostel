@@ -40,9 +40,9 @@ export default function SiteHeader() {
 
   return (
     <header className="site-header">
-      <Link href="/" className="brand" aria-label="HostelSync home" onClick={closeMenu}>
+      <Link href="/" className="brand" aria-label="Tripple Blessed Hostel home" onClick={closeMenu}>
         <span className="brand-mark"><Building2 size={20} /></span>
-        <span>Hostel<span>Sync</span></span>
+        <span className="brand-name">Tripple <span>Blessed Hostel</span></span>
       </Link>
       <nav
         id="primary-navigation"

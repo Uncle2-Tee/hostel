@@ -1,6 +1,6 @@
-# HostelSync Architecture
+# Tripple Blessed Hostel Architecture
 
-HostelSync uses the Next.js App Router with Route Handlers and server-side services. PostgreSQL is the source of truth, with Prisma as the data access layer. Supabase supplies PostgreSQL hosting and optional storage/realtime services; Paystack is used for verified accommodation payments.
+Tripple Blessed Hostel uses the Next.js App Router with Route Handlers and server-side services. PostgreSQL is the source of truth, with Prisma as the data access layer. Supabase supplies PostgreSQL hosting and optional storage/realtime services; Paystack is used for verified accommodation payments.
 
 ## Core boundaries
 

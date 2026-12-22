@@ -7,7 +7,7 @@ export default function SiteFooter({ className = "" }) {
       <div className="footer-brand">
         <Link href="/" className="brand light">
           <span className="brand-mark"><Building2 size={20} /></span>
-          <span>Hostel<span>Sync</span></span>
+          <span className="brand-name">Tripple <span>Blessed Hostel</span></span>
         </Link>
         <p>Smart accommodation. Seamless living.</p>
       </div>

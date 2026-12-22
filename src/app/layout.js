@@ -13,12 +13,12 @@ const geistMono = Geist_Mono({
 
 export const metadata = {
   title: {
-    default: "HostelSync — Smart Accommodation",
-    template: "%s | HostelSync",
+    default: "Tripple Blessed Hostel — Smart Accommodation",
+    template: "%s | Tripple Blessed Hostel",
   },
   description:
-    "Discover verified student accommodation, reserve a room or bed space, and manage your stay digitally.",
-  keywords: ["hostel booking", "student accommodation", "Ghana hostel", "HostelSync"],
+    "Discover verified student accommodation in Accra, reserve a room or bed space, and manage your stay digitally.",
+  keywords: ["Accra hostel", "hostel booking", "student accommodation", "Tripple Blessed Hostel"],
 };
 
 export default function RootLayout({ children }) {

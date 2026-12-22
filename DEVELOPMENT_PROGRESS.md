@@ -1,4 +1,4 @@
-# HostelSync Development Progress
+# Tripple Blessed Hostel Development Progress
 
 ## Current status
 
@@ -16,7 +16,7 @@ The first booking flow is implemented in code; it is awaiting database configura
 - Added live room availability API updates after the database is configured.
 
 - Inspected the existing Next.js workspace and dependencies.
-- Replaced the starter page with a branded public HostelSync experience.
+- Replaced the starter page with a branded public Tripple Blessed Hostel experience.
 - Added accommodation search and filtering interactions.
 - Added hostel and room discovery cards with color-coded availability.
 - Added a student sign-in entry point with visible configuration-state handling.

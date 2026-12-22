@@ -39,7 +39,7 @@ export function getPasswordResetConfiguration() {
       socketTimeout: 15_000,
     },
     from: {
-      name: process.env.SMTP_FROM_NAME || "HostelSync",
+      name: process.env.SMTP_FROM_NAME || "Tripple Blessed Hostel",
       address: process.env.SMTP_FROM_EMAIL,
     },
   };
@@ -66,9 +66,9 @@ export async function sendPasswordResetCode({ email, code, configuration }) {
   await transporter.sendMail({
     from: configuration.from,
     to: email,
-    subject: "Your HostelSync password reset code",
+    subject: "Your Tripple Blessed Hostel password reset code",
     text: [
-      `Your HostelSync password reset code is ${code}.`,
+      `Your Tripple Blessed Hostel password reset code is ${code}.`,
       "",
       "This code expires in 10 minutes and can only be used once.",
       "If you did not request a password reset, you can ignore this message.",

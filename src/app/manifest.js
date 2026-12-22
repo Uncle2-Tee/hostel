@@ -1,7 +1,7 @@
 export default function manifest() {
   return {
-    name: "HostelSync",
-    short_name: "HostelSync",
+    name: "Tripple Blessed Hostel",
+    short_name: "Tripple Blessed Hostel",
     description: "Smart accommodation and hostel management",
     start_url: "/",
     display: "standalone",

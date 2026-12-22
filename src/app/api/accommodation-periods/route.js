@@ -10,12 +10,19 @@ export async function GET() {
   }
 
   try {
+    const now = new Date();
     const periods = await prisma.accommodationPeriod.findMany({
-      where: { status: "ACTIVE", endsAt: { gt: new Date() } },
+      where: {
+        status: "ACTIVE",
+        startsAt: { lte: now },
+        endsAt: { gt: now },
+      },
       select: { id: true, name: true, startsAt: true, endsAt: true },
-      orderBy: { startsAt: "asc" },
+      orderBy: { startsAt: "desc" },
     });
-    return NextResponse.json({ periods });
+    const response = NextResponse.json({ periods });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   } catch (error) {
     console.error("Could not load accommodation periods:", error);
     return NextResponse.json(

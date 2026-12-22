@@ -36,7 +36,7 @@ export default function HowItWorksPage() {
       <SiteHeader />
       <section className="info-content">
         <span className="section-kicker">Simple and secure</span>
-        <h1 className="how-it-works-title">How HostelSync works</h1>
+        <h1 className="how-it-works-title">How Tripple Blessed Hostel works</h1>
         <p className="info-intro">Find and arrange your student accommodation in three straightforward steps.</p>
         <div className="info-step-grid">
           {steps.map(({ icon: Icon, number, title, description }) => (

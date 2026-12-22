@@ -43,7 +43,7 @@ export default function RegisterPage() {
         <form className="login-card signin-card signup-card" onSubmit={submit}>
           <div className="login-brand-mark" aria-hidden="true"><Building2 size={34} /></div>
           <h1>Create your account</h1>
-          <p className="login-subtitle">Get started with HostelSync</p>
+          <p className="login-subtitle">Get started with Tripple Blessed Hostel</p>
           <div className="login-input-wrap">
             <UserRound className="login-input-icon" size={21} aria-hidden="true" />
             <input name="fullName" autoComplete="name" maxLength={161} required aria-label="Full name" placeholder="Full name" />

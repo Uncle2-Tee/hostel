@@ -17,6 +17,12 @@ async function getRooms(organizationId, includeDetails = false) {
       capacity: true,
       operationalStatus: true,
       category: { select: { name: true } },
+      floor: {
+        select: {
+          number: true,
+          block: { select: { name: true } },
+        },
+      },
       bedSpaces: {
         select: { id: true, code: true, status: true, pricePaisa: true },
         orderBy: { code: "asc" },
@@ -35,9 +41,18 @@ async function getRooms(organizationId, includeDetails = false) {
     orderBy: { number: "asc" },
   });
 
-  return [...rooms].sort((left, right) =>
-    compareRoomNumbers(left.number, right.number)
-  );
+  return rooms
+    .map(({ floor, ...room }) => ({
+      ...room,
+      blockName: floor.block.name,
+      floorNumber: floor.number,
+    }))
+    .sort(
+      (left, right) =>
+        left.blockName.localeCompare(right.blockName, undefined, { numeric: true }) ||
+        left.floorNumber - right.floorNumber ||
+        compareRoomNumbers(left.number, right.number)
+    );
 }
 
 async function getRoomCreationOptions(organizationId) {

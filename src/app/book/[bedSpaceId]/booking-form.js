@@ -15,6 +15,13 @@ import {
 const fallbackRoomImage =
   "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
 
+function formatPeriodDate(value) {
+  return new Intl.DateTimeFormat("en-GH", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
 export default function BookingForm({ bedSpaceId }) {
   const router = useRouter();
   const [listing, setListing] = useState(null);
@@ -25,7 +32,40 @@ export default function BookingForm({ bedSpaceId }) {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [booking, setBooking] = useState(null);
+  const [currentPeriod, setCurrentPeriod] = useState(null);
+  const [periodLoading, setPeriodLoading] = useState(true);
+  const [periodLoadError, setPeriodLoadError] = useState("");
   const idempotencyKey = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCurrentPeriod() {
+      try {
+        const response = await fetch("/api/accommodation-periods", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || "Could not load the current academic session.");
+        }
+        if (!Array.isArray(result.periods)) {
+          throw new Error("The academic session response was invalid.");
+        }
+        if (active) setCurrentPeriod(result.periods[0] ?? null);
+      } catch (error) {
+        if (active) {
+          setPeriodLoadError(error.message || "Could not load the current academic session.");
+          console.error("Could not load the student booking session:", error);
+        }
+      } finally {
+        if (active) setPeriodLoading(false);
+      }
+    }
+
+    loadCurrentPeriod();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -165,6 +205,23 @@ export default function BookingForm({ bedSpaceId }) {
           </article>
 
           <section className="booking-card">
+            {periodLoading ? (
+              <p className="booking-period-message" role="status">Loading current academic session…</p>
+            ) : periodLoadError ? (
+              <p className="booking-period-message booking-period-error" role="alert">{periodLoadError}</p>
+            ) : currentPeriod ? (
+              <aside className="booking-period" aria-label="Current academic session">
+                <span>Current academic session</span>
+                <strong>{currentPeriod.name}</strong>
+                <p>
+                  {formatPeriodDate(currentPeriod.startsAt)} – {formatPeriodDate(currentPeriod.endsAt)}
+                </p>
+              </aside>
+            ) : (
+              <p className="booking-period-message" role="status">
+                No active academic session is currently available for reservations.
+              </p>
+            )}
             {booking ? (
               <>
                 <span className="section-kicker">Reservation created</span>
@@ -206,8 +263,18 @@ export default function BookingForm({ bedSpaceId }) {
                   placeholder="e.g. 024 123 4567"
                 />
                 {message && <p className="booking-message" role="alert">{message}</p>}
-                <button className="btn btn-primary" type="submit" disabled={submitting}>
-                  {submitting ? "Reserving…" : "Confirm reservation"}
+                <button
+                  className="btn btn-primary"
+                  type="submit"
+                  disabled={submitting || periodLoading || !currentPeriod || Boolean(periodLoadError)}
+                >
+                  {submitting
+                    ? "Reserving…"
+                    : periodLoading
+                      ? "Loading session…"
+                      : !currentPeriod || periodLoadError
+                        ? "Reservations unavailable"
+                        : "Confirm reservation"}
                 </button>
               <p className="booking-note">You’ll need to sign in and provide your name and phone number to reserve.</p>
               </form>

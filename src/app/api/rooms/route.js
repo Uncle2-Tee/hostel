@@ -148,6 +148,8 @@ export async function GET() {
           hostelId: hostel.id,
           hostelName: hostel.name,
           hostelLocation: `${hostel.address}, ${hostel.city}`,
+          blockName: room.floor.block.name,
+          floorNumber: room.floor.number,
           roomNumber: room.number,
           description: room.description,
           type: room.category.name,

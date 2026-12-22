@@ -13,16 +13,6 @@ function isValidId(value) {
   return typeof value === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(value);
 }
 
-function bedSpaceCode(index) {
-  let value = index;
-  let code = "";
-  while (value >= 0) {
-    code = String.fromCharCode(65 + (value % 26)) + code;
-    value = Math.floor(value / 26) - 1;
-  }
-  return code;
-}
-
 function parseBedSpacePrice(value) {
   const priceValue = typeof value === "string" ? value : "";
   if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(priceValue)) {
@@ -40,21 +30,16 @@ async function createRoom(admin, body) {
   const floorId = body.floorId;
   const categoryId = body.categoryId;
   const number = typeof body.number === "string" ? body.number.trim() : "";
-  const capacityValue = typeof body.capacity === "string" ? body.capacity : "";
   if (
     !isValidId(floorId) ||
     !isValidId(categoryId) ||
     number.length < 1 ||
-    number.length > 32 ||
-    !/^\d+$/.test(capacityValue)
+    number.length > 32
   ) {
-    fail(400, "Provide a room number, floor, category, and valid capacity.");
+    fail(400, "Provide a room number, floor, and category.");
   }
 
-  const capacity = Number(capacityValue);
-  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 50) {
-    fail(400, "Room capacity must be between 1 and 50 bed spaces.");
-  }
+  const capacity = 3;
   const pricePaisa = parseBedSpacePrice(body.priceGhs);
 
   await prisma.$transaction(async (transaction) => {
@@ -679,124 +664,6 @@ async function updateBookingStatus(admin, body) {
   });
 }
 
-async function addBedSpace(admin, body) {
-  if (!isValidId(body.roomId)) fail(400, "Choose a valid room.");
-
-  await prisma.$transaction(async (transaction) => {
-    await transaction.$queryRaw`
-      SELECT r."id" FROM "Room" r
-      JOIN "Floor" f ON f."id" = r."floorId"
-      JOIN "Block" b ON b."id" = f."blockId"
-      JOIN "Hostel" h ON h."id" = b."hostelId"
-      WHERE r."id" = ${body.roomId}
-        AND h."organizationId" = ${admin.organizationId}
-      FOR UPDATE OF r
-    `;
-
-    const room = await transaction.room.findFirst({
-      where: {
-        id: body.roomId,
-        floor: { block: { hostel: { organizationId: admin.organizationId } } },
-      },
-      select: {
-        id: true,
-        capacity: true,
-        bedSpaces: { select: { code: true, pricePaisa: true } },
-      },
-    });
-    if (!room) fail(404, "Room not found.");
-    if (room.capacity !== room.bedSpaces.length) {
-      fail(409, "Room capacity and configured bed spaces do not match. Resolve the inventory before adding a bed.");
-    }
-    if (room.capacity >= 50) fail(409, "A room cannot have more than 50 bed spaces.");
-    const pricePaisa = room.bedSpaces[0]?.pricePaisa;
-    if (pricePaisa === undefined) fail(409, "Add a priced bed space before expanding this room.");
-
-    const existingCodes = new Set(room.bedSpaces.map((bedSpace) => bedSpace.code));
-    let codeIndex = 0;
-    while (existingCodes.has(bedSpaceCode(codeIndex))) codeIndex += 1;
-    const code = bedSpaceCode(codeIndex);
-    const bedSpace = await transaction.bedSpace.create({
-      data: { roomId: room.id, code, status: "AVAILABLE", pricePaisa },
-      select: { id: true },
-    });
-    await transaction.room.update({
-      where: { id: room.id },
-      data: { capacity: { increment: 1 } },
-    });
-    await writeAudit(
-      transaction,
-      admin,
-      "BED_SPACE_ADDED",
-      "BedSpace",
-      bedSpace.id,
-      { roomId: room.id, code }
-    );
-  });
-}
-
-async function removeBedSpace(admin, body) {
-  if (!isValidId(body.bedSpaceId)) fail(400, "Choose a valid bed space.");
-
-  await prisma.$transaction(async (transaction) => {
-    await transaction.$queryRaw`
-      SELECT r."id" FROM "Room" r
-      JOIN "BedSpace" bs ON bs."roomId" = r."id"
-      JOIN "Floor" f ON f."id" = r."floorId"
-      JOIN "Block" b ON b."id" = f."blockId"
-      JOIN "Hostel" h ON h."id" = b."hostelId"
-      WHERE bs."id" = ${body.bedSpaceId}
-        AND h."organizationId" = ${admin.organizationId}
-      FOR UPDATE OF r, bs
-    `;
-
-    const bedSpace = await transaction.bedSpace.findFirst({
-      where: {
-        id: body.bedSpaceId,
-        room: { floor: { block: { hostel: { organizationId: admin.organizationId } } } },
-      },
-      select: {
-        id: true,
-        code: true,
-        status: true,
-        room: {
-          select: {
-            id: true,
-            capacity: true,
-            _count: { select: { bedSpaces: true } },
-          },
-        },
-        _count: { select: { bookings: true, allocations: true } },
-      },
-    });
-    if (!bedSpace) fail(404, "Bed space not found.");
-    if (bedSpace.room.capacity <= 1) fail(409, "A room must keep at least one bed space.");
-    if (bedSpace.room.capacity !== bedSpace.room._count.bedSpaces) {
-      fail(409, "Room capacity and configured bed spaces do not match. Resolve the inventory before removing a bed.");
-    }
-    if (["RESERVED", "PAID"].includes(bedSpace.status)) {
-      fail(409, "Reserved or paid bed spaces cannot be removed.");
-    }
-    if (bedSpace._count.bookings > 0 || bedSpace._count.allocations > 0) {
-      fail(409, "This bed space has booking history and cannot be removed.");
-    }
-
-    await transaction.bedSpace.delete({ where: { id: bedSpace.id } });
-    await transaction.room.update({
-      where: { id: bedSpace.room.id },
-      data: { capacity: { decrement: 1 } },
-    });
-    await writeAudit(
-      transaction,
-      admin,
-      "BED_SPACE_REMOVED",
-      "BedSpace",
-      bedSpace.id,
-      { roomId: bedSpace.room.id, code: bedSpace.code }
-    );
-  });
-}
-
 function findActiveBedSpaceBooking(transaction, bedSpaceId, organizationId) {
   const now = new Date();
   return transaction.booking.findFirst({
@@ -1030,6 +897,12 @@ async function createPeriod(admin, body) {
     fail(400, "Choose consecutive academic years.");
   }
 
+  const startsAt = parsePeriodDate(body.startsAt, "start");
+  const endsAt = parsePeriodDate(body.endsAt, "end", true);
+  if (startsAt > endsAt) {
+    fail(400, "The session end date must be on or after its start date.");
+  }
+
   const periodId = `gh-${startYear}-${String(endYear).slice(-2)}`;
   const periodName = `${startYear}/${String(endYear).slice(-2)} Academic Year`;
 
@@ -1046,8 +919,8 @@ async function createPeriod(admin, body) {
       data: {
         id: periodId,
         name: periodName,
-        startsAt: new Date(`${startYear}-09-01T00:00:00.000Z`),
-        endsAt: new Date(`${endYear}-08-31T23:59:59.999Z`),
+        startsAt,
+        endsAt,
         status: "INACTIVE",
       },
       select: { id: true },
@@ -1058,7 +931,66 @@ async function createPeriod(admin, body) {
       "ACCOMMODATION_PERIOD_CREATED",
       "AccommodationPeriod",
       period.id,
-      { name: periodName }
+      {
+        name: periodName,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+      }
+    );
+  });
+}
+
+function parsePeriodDate(value, field, endOfDay = false) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    fail(400, `Enter a valid ${field} date.`);
+  }
+  const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    fail(400, `Enter a valid ${field} date.`);
+  }
+  return date;
+}
+
+async function updatePeriod(admin, body) {
+  if (!isValidId(body.periodId)) fail(400, "Choose a valid accommodation period.");
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (name.length < 1 || name.length > 120) {
+    fail(400, "The session name must be between 1 and 120 characters.");
+  }
+  const startsAt = parsePeriodDate(body.startsAt, "start");
+  const endsAt = parsePeriodDate(body.endsAt, "end", true);
+  if (startsAt > endsAt) {
+    fail(400, "The session end date must be on or after its start date.");
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`
+      SELECT "id" FROM "AccommodationPeriod" WHERE "id" = ${body.periodId} FOR UPDATE
+    `;
+    const period = await transaction.accommodationPeriod.findUnique({
+      where: { id: body.periodId },
+      select: { id: true, name: true, startsAt: true, endsAt: true },
+    });
+    if (!period) fail(404, "Accommodation period not found.");
+
+    await transaction.accommodationPeriod.update({
+      where: { id: period.id },
+      data: { name, startsAt, endsAt },
+    });
+    await writeAudit(
+      transaction,
+      admin,
+      "ACCOMMODATION_PERIOD_UPDATED",
+      "AccommodationPeriod",
+      period.id,
+      {
+        from: {
+          name: period.name,
+          startsAt: period.startsAt.toISOString(),
+          endsAt: period.endsAt.toISOString(),
+        },
+        to: { name, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+      }
     );
   });
 }
@@ -1131,12 +1063,11 @@ export async function POST(request) {
     else if (body.action === "create-student") await createStudent(admin, body);
     else if (body.action === "update-student") await updateStudent(admin, body);
     else if (body.action === "update-bed-space-price") await updateBedSpacePrice(admin, body);
-    else if (body.action === "add-bed-space") await addBedSpace(admin, body);
-    else if (body.action === "remove-bed-space") await removeBedSpace(admin, body);
     else if (body.action === "bed-space-status") await updateBedSpaceStatus(admin, body);
     else if (body.action === "student-status") await updateStudentStatus(admin, body);
     else if (body.action === "maintenance-status") await updateMaintenanceStatus(admin, body);
     else if (body.action === "create-period") await createPeriod(admin, body);
+    else if (body.action === "update-period") await updatePeriod(admin, body);
     else if (body.action === "period-status") await updatePeriodStatus(admin, body);
     else return NextResponse.json({ error: "Choose a supported admin action." }, { status: 400 });
 
