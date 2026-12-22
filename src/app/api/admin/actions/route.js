@@ -23,12 +23,24 @@ function bedSpaceCode(index) {
   return code;
 }
 
+function parseBedSpacePrice(value) {
+  const priceValue = typeof value === "string" ? value : "";
+  if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(priceValue)) {
+    fail(400, "Enter a valid bed-space price in Ghana cedis.");
+  }
+  const [wholeCedis, fractionalCedis = ""] = priceValue.split(".");
+  const pricePaisa = Number(wholeCedis) * 100 + Number(fractionalCedis.padEnd(2, "0"));
+  if (!Number.isSafeInteger(pricePaisa) || pricePaisa < 1 || pricePaisa > 2147483647) {
+    fail(400, "Bed-space price must be greater than zero and within the supported range.");
+  }
+  return pricePaisa;
+}
+
 async function createRoom(admin, body) {
   const floorId = body.floorId;
   const categoryId = body.categoryId;
   const number = typeof body.number === "string" ? body.number.trim() : "";
   const capacityValue = typeof body.capacity === "string" ? body.capacity : "";
-  const priceValue = typeof body.priceGhs === "string" ? body.priceGhs : "";
   if (
     !isValidId(floorId) ||
     !isValidId(categoryId) ||
@@ -43,14 +55,7 @@ async function createRoom(admin, body) {
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 50) {
     fail(400, "Room capacity must be between 1 and 50 bed spaces.");
   }
-  if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(priceValue)) {
-    fail(400, "Enter a valid bed-space price in Ghana cedis.");
-  }
-  const [wholeCedis, fractionalCedis = ""] = priceValue.split(".");
-  const pricePaisa = Number(wholeCedis) * 100 + Number(fractionalCedis.padEnd(2, "0"));
-  if (!Number.isSafeInteger(pricePaisa) || pricePaisa < 1 || pricePaisa > 2147483647) {
-    fail(400, "Bed-space price must be greater than zero and within the supported range.");
-  }
+  const pricePaisa = parseBedSpacePrice(body.priceGhs);
 
   await prisma.$transaction(async (transaction) => {
     const floor = await transaction.floor.findFirst({
@@ -792,6 +797,77 @@ async function removeBedSpace(admin, body) {
   });
 }
 
+function findActiveBedSpaceBooking(transaction, bedSpaceId, organizationId) {
+  const now = new Date();
+  return transaction.booking.findFirst({
+    where: {
+      bedSpaceId,
+      organizationId,
+      OR: [
+        { status: "CONFIRMED" },
+        { status: "PENDING", expiresAt: { gt: now } },
+        { status: "RESERVED", expiresAt: { gt: now } },
+        {
+          status: { in: ["PENDING", "RESERVED"] },
+          payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+}
+
+async function updateBedSpacePrice(admin, body) {
+  if (!isValidId(body.bedSpaceId)) fail(400, "Choose a valid bed space.");
+  const pricePaisa = parseBedSpacePrice(body.priceGhs);
+
+  await prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`
+      SELECT bs."id" FROM "BedSpace" bs
+      JOIN "Room" r ON r."id" = bs."roomId"
+      JOIN "Floor" f ON f."id" = r."floorId"
+      JOIN "Block" b ON b."id" = f."blockId"
+      JOIN "Hostel" h ON h."id" = b."hostelId"
+      WHERE bs."id" = ${body.bedSpaceId}
+        AND h."organizationId" = ${admin.organizationId}
+      FOR UPDATE OF bs
+    `;
+
+    const bedSpace = await transaction.bedSpace.findFirst({
+      where: {
+        id: body.bedSpaceId,
+        room: { floor: { block: { hostel: { organizationId: admin.organizationId } } } },
+      },
+      select: { id: true, code: true, status: true, pricePaisa: true },
+    });
+    if (!bedSpace) fail(404, "Bed space not found.");
+    if (["RESERVED", "PAID"].includes(bedSpace.status)) {
+      fail(409, "The price cannot be changed while this bed space is reserved or paid.");
+    }
+
+    const activeBooking = await findActiveBedSpaceBooking(
+      transaction,
+      bedSpace.id,
+      admin.organizationId
+    );
+    if (activeBooking) fail(409, "This bed space has an active booking.");
+    if (bedSpace.pricePaisa === pricePaisa) return;
+
+    await transaction.bedSpace.update({
+      where: { id: bedSpace.id },
+      data: { pricePaisa },
+    });
+    await writeAudit(
+      transaction,
+      admin,
+      "BED_SPACE_PRICE_UPDATED",
+      "BedSpace",
+      bedSpace.id,
+      { code: bedSpace.code, from: bedSpace.pricePaisa, to: pricePaisa }
+    );
+  });
+}
+
 async function updateBedSpaceStatus(admin, body) {
   if (
     !isValidId(body.bedSpaceId) ||
@@ -824,22 +900,11 @@ async function updateBedSpaceStatus(admin, body) {
       fail(409, "Cancel the reservation or resolve the payment before changing this bed space.");
     }
 
-    const activeBooking = await transaction.booking.findFirst({
-      where: {
-        bedSpaceId: bedSpace.id,
-        organizationId: admin.organizationId,
-        OR: [
-          { status: "CONFIRMED" },
-          { status: "PENDING", expiresAt: { gt: new Date() } },
-          { status: "RESERVED", expiresAt: { gt: new Date() } },
-          {
-            status: { in: ["PENDING", "RESERVED"] },
-            payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
-          },
-        ],
-      },
-      select: { id: true },
-    });
+    const activeBooking = await findActiveBedSpaceBooking(
+      transaction,
+      bedSpace.id,
+      admin.organizationId
+    );
     if (activeBooking) fail(409, "This bed space has an active booking.");
 
     await transaction.bedSpace.update({
@@ -1056,6 +1121,7 @@ export async function POST(request) {
     if (body.action === "create-room") await createRoom(admin, body);
     else if (body.action === "create-student") await createStudent(admin, body);
     else if (body.action === "update-student") await updateStudent(admin, body);
+    else if (body.action === "update-bed-space-price") await updateBedSpacePrice(admin, body);
     else if (body.action === "add-bed-space") await addBedSpace(admin, body);
     else if (body.action === "remove-bed-space") await removeBedSpace(admin, body);
     else if (body.action === "bed-space-status") await updateBedSpaceStatus(admin, body);

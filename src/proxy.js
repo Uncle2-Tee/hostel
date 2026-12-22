@@ -7,9 +7,7 @@ export function proxy(request) {
   const { pathname, search } = request.nextUrl;
   const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
   if (pathname === "/admin") {
-    return NextResponse.redirect(
-      new URL(hasSessionCookie ? "/dashboard" : "/login?next=%2Fdashboard", request.url)
-    );
+    return NextResponse.redirect(new URL("/login?next=%2Fdashboard", request.url));
   }
   if (!hasSessionCookie && !publicAuthPaths.has(pathname)) {
     const loginUrl = new URL("/login", request.url);

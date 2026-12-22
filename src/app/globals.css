@@ -371,17 +371,19 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .admin-room-summary div, .admin-room-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .admin-room-summary div { padding-bottom: 10px; border-bottom: 1px solid #f0f2f4; font-size: 12px; }
 .admin-room-summary strong { color: var(--navy); }
-.admin-room-grid { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.admin-room-grid { display: grid; align-items: start; gap: 14px; }
+.admin-room-column { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .admin-room-card { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.admin-room-card-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; cursor: pointer; list-style: none; }
-.admin-room-card-summary::-webkit-details-marker { display: none; }
+.admin-room-card-summary { width: 100%; padding: 16px; border: 0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.admin-room-card-summary:hover { background: #f8fafc; }
 .admin-room-card-summary:focus-visible { outline: 2px solid #9ed7c5; outline-offset: -2px; }
 .admin-room-card-summary::after { flex: 0 0 8px; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid #7a8392; border-bottom: 2px solid #7a8392; content: ""; transform: rotate(45deg) translateY(-2px); transition: transform .15s ease; }
-.admin-room-card[open] > .admin-room-card-summary { border-bottom: 1px solid #f0f2f4; }
-.admin-room-card[open] > .admin-room-card-summary::after { transform: rotate(225deg) translate(-2px, -1px); }
+.admin-room-card-open > .admin-room-card-summary { border-bottom: 1px solid #f0f2f4; border-radius: 10px 10px 0 0; }
+.admin-room-card-open > .admin-room-card-summary::after { transform: rotate(225deg) translate(-2px, -1px); }
 .admin-room-card-summary h3 { margin: 0 0 4px; color: var(--navy); font-size: 15px; }
 .admin-room-card-summary span { color: #7a8392; font-size: 11px; }
 .admin-room-card-content { padding: 12px 16px 16px; }
+.admin-room-card-content[hidden] { display: none; }
 .admin-room-card-heading { margin-bottom: 8px; }
 .admin-room-card-heading > span { color: var(--navy); font-size: 12px; font-weight: 650; }
 .admin-room-upload > label { display: grid; gap: 6px; color: var(--navy); font-size: 11px; font-weight: 650; }
@@ -401,6 +403,10 @@ button:not(:disabled):active, .reserve-button:not(:disabled):active { transform:
 .admin-bed-info, .admin-bed-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .admin-bed-info span { color: var(--navy); font-weight: 650; }
 .admin-bed-info strong { color: var(--navy); white-space: nowrap; }
+.admin-bed-price-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 2px 0 4px; }
+.admin-bed-price-form label { display: grid; gap: 4px; color: #697386; font-size: 11px; font-weight: 650; }
+.admin-bed-price-form input { width: 140px; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--navy); font: inherit; }
+.admin-bed-price-form .btn { height: 34px; padding: 0 12px; }
 .admin-bed-controls select, .admin-table select { min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--navy); font-size: 12px; }
 .admin-bed-controls select { flex: 1; }
 .admin-bed-controls .admin-danger-link { margin-left: auto; }
