@@ -57,10 +57,22 @@ export async function GET() {
                   bookings: {
                     where: {
                       studentId: user.id,
-                      status: { in: ["PENDING", "RESERVED"] },
-                      expiresAt: { gt: now },
+                      OR: [
+                        {
+                          status: { in: ["PENDING", "RESERVED"] },
+                          expiresAt: { gt: now },
+                        },
+                        {
+                          status: "CONFIRMED",
+                          allocation: { is: { status: "ACTIVE" } },
+                        },
+                      ],
                     },
-                    select: { id: true, status: true },
+                    select: {
+                      id: true,
+                      status: true,
+                      allocation: { select: { bedSpaceId: true, status: true } },
+                    },
                     take: 1,
                   },
                 }
@@ -98,7 +110,13 @@ export async function GET() {
           ? room.bedSpaces.find(
               (bedSpace) =>
                 bedSpace.status === "RESERVED" &&
-                bedSpace.bookings.some((booking) => booking.status === "RESERVED")
+                bedSpace.bookings.some(
+                  (booking) =>
+                    booking.status === "RESERVED" ||
+                    (booking.status === "CONFIRMED" &&
+                      booking.allocation?.status === "ACTIVE" &&
+                      booking.allocation.bedSpaceId === bedSpace.id)
+                )
             )
           : null;
         const userPaymentHoldBedSpace = user

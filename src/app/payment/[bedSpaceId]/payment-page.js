@@ -37,7 +37,6 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [requiresPaymentEmail, setRequiresPaymentEmail] = useState(false);
   const [paymentEmail, setPaymentEmail] = useState("");
   const activeBookingReference = bookingReference;
   const [activePaymentReference, setActivePaymentReference] = useState("");
@@ -111,7 +110,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   async function submitPayment(event) {
     event.preventDefault();
     if (!listing || submitting) return;
-    if (requiresPaymentEmail && !isValidPaymentEmail(paymentEmail)) {
+    if (!isValidPaymentEmail(paymentEmail)) {
       setMessage("Enter a valid email address for your payment receipt.");
       return;
     }
@@ -123,7 +122,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(paymentEmail.trim() ? { customerEmail: paymentEmail.trim() } : {}),
+          customerEmail: paymentEmail.trim(),
           ...(activeBookingReference && !directPayment
             ? { bookingReference: activeBookingReference }
             : {
@@ -142,12 +141,6 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         return;
       }
       if (!paymentResponse.ok) {
-        if (
-          paymentResult.code === "PAYSTACK_EMAIL_REQUIRED" ||
-          paymentResult.code === "PAYSTACK_EMAIL_REJECTED"
-        ) {
-          setRequiresPaymentEmail(true);
-        }
         throw new Error(paymentResult.error || "Could not start the payment.");
       }
 
@@ -228,9 +221,9 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const reservationNotOwned = bedSpace?.status === "reserved" && !hasActiveBooking;
   const image =
     typeof room?.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
-  const paymentEmailField = requiresPaymentEmail && (
+  const paymentEmailField = (
     <label>
-      Email for payment receipt
+      Email address for Paystack receipt
       <input
         name="customerEmail"
         type="email"
@@ -239,7 +232,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         required
         value={paymentEmail}
         onChange={(event) => setPaymentEmail(event.target.value)}
-        placeholder="you@example.com"
+        placeholder="name@example.com"
       />
     </label>
   );

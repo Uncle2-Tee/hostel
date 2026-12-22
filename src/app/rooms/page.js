@@ -120,9 +120,7 @@ export default function RoomsPage() {
               const paymentBedSpaceId =
                 room.myReservedBedSpaceId ??
                 room.myPendingPaymentBedSpaceId ??
-                room.bedSpaceId ??
-                room.bedSpaces?.find((bedSpace) => bedSpace.status === "reserved")?.id ??
-                null;
+                (room.status === "available" ? room.bedSpaceId : null);
               const statusLabel =
                 hasMyPaymentHold
                   ? "Payment in progress"
@@ -155,8 +153,12 @@ export default function RoomsPage() {
                       {availableSpaces} of {capacity} {capacity === 1 ? "spot" : "spots"} available
                     </p>
                     {room.description && <p className="room-description">{room.description}</p>}
-                    <div className="room-actions">
-                      {reservedBedSpaceId ? (
+                    <div className={`room-actions${room.status === "paid" ? " room-actions-single" : ""}`}>
+                      {room.status === "paid" ? (
+                        <button type="button" className="reserve-button room-unavailable" disabled>
+                          Paid
+                        </button>
+                      ) : reservedBedSpaceId || room.status === "reserved" ? (
                         <button type="button" className="reserve-button room-unavailable" disabled>
                           Reserved
                         </button>
@@ -167,11 +169,14 @@ export default function RoomsPage() {
                           {statusLabel}
                         </button>
                       )}
-                      {paymentBedSpaceId ? (
-                        <Link href={`/payment/${paymentBedSpaceId}`} className="pay-button">Pay</Link>
-                      ) : (
-                        <button type="button" className="pay-button" disabled>Pay</button>
-                      )}
+                      {room.status !== "paid" &&
+                        (reservedBedSpaceId || room.status === "reserved" || room.status === "available") && (
+                          paymentBedSpaceId ? (
+                            <Link href={`/payment/${paymentBedSpaceId}`} className="pay-button">Pay</Link>
+                          ) : (
+                            <button type="button" className="pay-button" disabled>Pay</button>
+                          )
+                        )}
                     </div>
                   </div>
                 </article>

@@ -790,7 +790,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                             ) : <p className="admin-room-photo-empty">Photo limit reached for this room.</p>}
                           </div>
                           {room.bedSpaces.length ? room.bedSpaces.map((bed) => {
-                            const editable = ["AVAILABLE", "MAINTENANCE", "BLOCKED"].includes(bed.status);
+                            const editable = ["AVAILABLE", "MAINTENANCE", "BLOCKED", "RESERVED"].includes(bed.status);
                             return (
                               <div className="admin-bed-row" key={bed.id}>
                                 <div className="admin-bed-info">
@@ -859,6 +859,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                                         status: event.target.value,
                                       }, bed.id)}
                                     >
+                                      {bed.status === "RESERVED" && <option value="RESERVED" disabled>Reserved</option>}
                                       <option value="AVAILABLE">Available</option>
                                       <option value="MAINTENANCE">Maintenance</option>
                                       <option value="BLOCKED">Blocked</option>

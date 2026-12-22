@@ -259,8 +259,18 @@ export async function POST(request) {
               : {
                   studentId: user.id,
                   bedSpaceId,
-                  status: { in: ["PENDING", "RESERVED"] },
-                  expiresAt: { gt: new Date() },
+                  OR: [
+                    {
+                      status: { in: ["PENDING", "RESERVED"] },
+                      expiresAt: { gt: new Date() },
+                    },
+                    {
+                      status: "CONFIRMED",
+                      allocation: {
+                        is: { status: "ACTIVE", bedSpaceId },
+                      },
+                    },
+                  ],
                 },
             select: { id: true, bedSpaceId: true },
           });
@@ -292,6 +302,12 @@ export async function POST(request) {
             expiresAt: true,
             amountMinor: true,
             currency: true,
+            allocation: {
+              select: {
+                bedSpaceId: true,
+                status: true,
+              },
+            },
             student: {
               select: {
                 firstName: true,
@@ -302,13 +318,22 @@ export async function POST(request) {
             bedSpace: { select: { id: true, status: true } },
           },
         });
+        const now = new Date();
+        const hasActiveTimedReservation =
+          Boolean(booking?.expiresAt) &&
+          ["PENDING", "RESERVED"].includes(booking.status) &&
+          booking.expiresAt > now;
+        const hasActiveConfirmedAllocation =
+          booking?.status === "CONFIRMED" &&
+          booking.allocation?.status === "ACTIVE" &&
+          booking.allocation.bedSpaceId === booking.bedSpace.id;
         if (
           !booking ||
           booking.bedSpace.id !== bookingBedSpaceId ||
-          (hasBookingReference && booking.status !== "RESERVED") ||
-          !["PENDING", "RESERVED"].includes(booking?.status) ||
-          !booking.expiresAt ||
-          booking.expiresAt <= new Date() ||
+          (hasBookingReference &&
+            booking.status !== "RESERVED" &&
+            !hasActiveConfirmedAllocation) ||
+          (!hasActiveTimedReservation && !hasActiveConfirmedAllocation) ||
           booking.bedSpace.status !== "RESERVED" ||
           (typeof bedSpaceId === "string" && booking.bedSpace.id !== bedSpaceId)
         ) {

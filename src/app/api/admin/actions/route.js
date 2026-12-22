@@ -896,8 +896,8 @@ async function updateBedSpaceStatus(admin, body) {
       select: { id: true, status: true },
     });
     if (!bedSpace) fail(404, "Bed space not found.");
-    if (["RESERVED", "PAID"].includes(bedSpace.status)) {
-      fail(409, "Cancel the reservation or resolve the payment before changing this bed space.");
+    if (bedSpace.status === "PAID") {
+      fail(409, "Resolve the payment before changing this bed space.");
     }
 
     const activeBooking = await findActiveBedSpaceBooking(
@@ -905,7 +905,16 @@ async function updateBedSpaceStatus(admin, body) {
       bedSpace.id,
       admin.organizationId
     );
-    if (activeBooking) fail(409, "This bed space has an active booking.");
+    if (activeBooking) {
+      fail(409, "Cancel the active reservation before changing this bed space.");
+    }
+
+    if (bedSpace.status === "RESERVED") {
+      await transaction.allocation.updateMany({
+        where: { bedSpaceId: bedSpace.id, status: "ACTIVE" },
+        data: { status: "CANCELLED" },
+      });
+    }
 
     await transaction.bedSpace.update({
       where: { id: bedSpace.id },
