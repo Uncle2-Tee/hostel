@@ -9,9 +9,17 @@ const prismaOptions = {
 function withConnectionPoolDefaults(url) {
   try {
     const urlWithPoolSettings = new URL(url);
-    urlWithPoolSettings.searchParams.set("connection_limit", "5");
-    urlWithPoolSettings.searchParams.set("pool_timeout", "30");
-    urlWithPoolSettings.searchParams.set("connect_timeout", "15");
+    if (!urlWithPoolSettings.searchParams.has("connection_limit")) {
+      const defaultConnectionLimit =
+        urlWithPoolSettings.searchParams.get("pgbouncer") === "true" ? "1" : "5";
+      urlWithPoolSettings.searchParams.set("connection_limit", defaultConnectionLimit);
+    }
+    if (!urlWithPoolSettings.searchParams.has("pool_timeout")) {
+      urlWithPoolSettings.searchParams.set("pool_timeout", "30");
+    }
+    if (!urlWithPoolSettings.searchParams.has("connect_timeout")) {
+      urlWithPoolSettings.searchParams.set("connect_timeout", "15");
+    }
     return urlWithPoolSettings.toString();
   } catch {
     return url;

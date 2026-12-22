@@ -126,12 +126,25 @@ export async function GET() {
                 bedSpace.bookings.some((booking) => booking.status === "PENDING")
             )
           : null;
+        const userPaidBedSpace = user
+          ? room.bedSpaces.find(
+              (bedSpace) =>
+                bedSpace.status === "PAID" &&
+                bedSpace.bookings.some(
+                  (booking) =>
+                    booking.status === "CONFIRMED" &&
+                    booking.allocation?.status === "ACTIVE" &&
+                    booking.allocation.bedSpaceId === bedSpace.id
+                )
+            )
+          : null;
 
         return {
           id: room.id,
           bedSpaceId: availableBedSpaces[0]?.id ?? null,
           myReservedBedSpaceId: userReservedBedSpace?.id ?? null,
           myPendingPaymentBedSpaceId: userPaymentHoldBedSpace?.id ?? null,
+          myPaidBedSpaceId: userPaidBedSpace?.id ?? null,
           hostelId: hostel.id,
           hostelName: hostel.name,
           hostelLocation: `${hostel.address}, ${hostel.city}`,
@@ -152,10 +165,7 @@ export async function GET() {
         };
       }),
     });
-    response.headers.set(
-      "Cache-Control",
-      "private, max-age=5, stale-while-revalidate=15"
-    );
+    response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch (error) {
     console.error("Could not load live room availability:", error);

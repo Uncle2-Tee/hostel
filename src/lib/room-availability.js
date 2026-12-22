@@ -13,6 +13,7 @@ export function rememberRoomAvailability(rooms) {
           ...room,
           myReservedBedSpaceId: null,
           myPendingPaymentBedSpaceId: null,
+          myPaidBedSpaceId: null,
         })),
       })
     );
@@ -40,8 +41,8 @@ export function getCachedRoomAvailability() {
   }
 }
 
-function waitBeforeRetry(attempt) {
-  return new Promise((resolve) => window.setTimeout(resolve, 150 * (attempt + 1)));
+function waitBeforeRetry(attempt, baseDelayMs = 150) {
+  return new Promise((resolve) => window.setTimeout(resolve, baseDelayMs * (attempt + 1)));
 }
 
 async function requestRoomAvailability() {
@@ -49,9 +50,13 @@ async function requestRoomAvailability() {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await fetch("/api/rooms", { cache: "default" });
+      const response = await fetch("/api/rooms", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) {
+        if (attempt < 1 && response.status >= 500) {
+          await waitBeforeRetry(attempt, 1000);
+          continue;
+        }
         throw new Error(result.error || "Could not load live room availability.");
       }
       if (!Array.isArray(result.rooms)) {
@@ -81,6 +86,10 @@ async function requestRoomAvailabilityCount() {
       const response = await fetch("/api/rooms/availability", { cache: "default" });
       const result = await response.json();
       if (!response.ok) {
+        if (attempt < 1 && response.status >= 500) {
+          await waitBeforeRetry(attempt, 1000);
+          continue;
+        }
         throw new Error(result.error || "Could not load live room availability.");
       }
       if (!Number.isInteger(result.availableRoomCount) || result.availableRoomCount < 0) {
@@ -90,7 +99,7 @@ async function requestRoomAvailabilityCount() {
     } catch (error) {
       lastError = error;
       if (attempt < 1 && error instanceof TypeError) {
-        await waitBeforeRetry(attempt);
+        await waitBeforeRetry(attempt, 1000);
       } else {
         break;
       }
