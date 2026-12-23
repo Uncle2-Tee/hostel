@@ -8,7 +8,7 @@ import { DIRECT_CHECKOUT_HOLD_MS, DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/pay
 import { failPaymentAttempt } from "@/lib/paystack";
 
 function paymentReference() {
-  return `HS-PAY-${Date.now().toString(36).toUpperCase()}-${randomBytes(12).toString("hex").toUpperCase()}`;
+  return `TBH-${randomBytes(10).toString("hex").toUpperCase()}`;
 }
 
 function isValidPaystackEmail(value) {
