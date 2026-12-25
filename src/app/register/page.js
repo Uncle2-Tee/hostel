@@ -24,7 +24,6 @@ export default function RegisterPage() {
           fullName: form.get("fullName"),
           email: form.get("email"),
           password: form.get("password"),
-          publicInitialsConsent: form.get("publicInitialsConsent") === "on",
         }),
       });
       const result = await response.json();
@@ -69,13 +68,6 @@ export default function RegisterPage() {
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <label className="public-initials-consent">
-            <input name="publicInitialsConsent" type="checkbox" />
-            <span>
-              I agree to show my initials on the homepage while I have paid accommodation.
-              This is optional and can be changed later.
-            </span>
-          </label>
           {error && <p className="form-message" role="alert">{error}</p>}
           <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading}>
             <span>{loading ? "Creating account…" : "Create account"}</span>

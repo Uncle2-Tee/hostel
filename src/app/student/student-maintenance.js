@@ -22,81 +22,14 @@ function formatStatus(status) {
   return status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export default function StudentMaintenance() {
+export default function StudentMaintenance({ rooms, roomLoadError }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [rooms, setRooms] = useState([]);
-  const [loadingRooms, setLoadingRooms] = useState(true);
   const [requestIds, setRequestIds] = useState([]);
   const [requests, setRequests] = useState([]);
   const [loadingStatuses, setLoadingStatuses] = useState(true);
   const [statusError, setStatusError] = useState("");
-  const [publicInitialsConsent, setPublicInitialsConsent] = useState(false);
-  const [consentSettingsAvailable, setConsentSettingsAvailable] = useState(false);
-  const [consentSettingsLoaded, setConsentSettingsLoaded] = useState(false);
-  const [savingConsent, setSavingConsent] = useState(false);
-  const [consentSettingsError, setConsentSettingsError] = useState("");
-  const [consentNotice, setConsentNotice] = useState("");
-
-  useEffect(() => {
-    let active = true;
-
-    fetch("/api/student/homepage-initials", { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 401 || response.status === 403) return null;
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.error || "Could not load your privacy setting.");
-        }
-        if (typeof result.publicInitialsConsent !== "boolean") {
-          throw new Error("The privacy setting response was invalid.");
-        }
-        return result;
-      })
-      .then((result) => {
-        if (!active) return;
-        if (result) {
-          setPublicInitialsConsent(result.publicInitialsConsent);
-          setConsentSettingsAvailable(true);
-        }
-        setConsentSettingsLoaded(true);
-      })
-      .catch((loadError) => {
-        if (active) {
-          setConsentSettingsAvailable(true);
-          setConsentSettingsError(loadError.message || "Could not load your privacy setting.");
-          setConsentSettingsLoaded(true);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function updatePublicInitialsConsent(nextConsent) {
-    setSavingConsent(true);
-    setConsentSettingsError("");
-    setConsentNotice("");
-    try {
-      const response = await fetch("/api/student/homepage-initials", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ publicInitialsConsent: nextConsent }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || "Could not update your privacy setting.");
-      }
-      setPublicInitialsConsent(result.publicInitialsConsent);
-      setConsentNotice("Your homepage privacy preference has been saved.");
-    } catch (updateError) {
-      setConsentSettingsError(updateError.message || "Could not update your privacy setting.");
-    } finally {
-      setSavingConsent(false);
-    }
-  }
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -104,27 +37,6 @@ export default function StudentMaintenance() {
       setLoadingStatuses(false);
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    fetch("/api/rooms", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not load rooms.");
-        if (active) setRooms(result.rooms ?? []);
-      })
-      .catch((loadError) => {
-        if (active) setError(loadError.message || "Could not load rooms.");
-      })
-      .finally(() => {
-        if (active) setLoadingRooms(false);
-      });
-
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => {
@@ -248,17 +160,18 @@ export default function StudentMaintenance() {
           </label>
           <label>
             Room
-            <select name="roomId" required defaultValue="" disabled={loadingRooms}>
+            <select name="roomId" required defaultValue="" disabled={!rooms.length}>
               <option value="" disabled>
-                {loadingRooms ? "Loading rooms…" : "Select your room"}
+                {rooms.length ? "Select your room" : "No rooms available"}
               </option>
               {rooms.map((room) => (
                 <option key={room.id} value={room.id}>
-                  Room {room.roomNumber}
+                  Room {room.number}
                 </option>
               ))}
             </select>
           </label>
+          {roomLoadError && <p className="student-form-message" role="alert">{roomLoadError}</p>}
           <label>
             What is the problem?
             <textarea
@@ -299,27 +212,6 @@ export default function StudentMaintenance() {
           <p>Requests submitted in this browser session will appear here.</p>
         )}
       </section>
-      {consentSettingsLoaded && consentSettingsAvailable && (
-        <section className="student-maintenance-card student-consent-card" aria-labelledby="student-homepage-consent-title">
-          <h2 id="student-homepage-consent-title">Homepage initials</h2>
-          <p>
-            If you opt in, your initials may appear on the public homepage while you have
-            a paid, active accommodation. Your name is never shown, and you can change
-            this preference at any time.
-          </p>
-          {consentSettingsError && <p className="student-form-message" role="alert">{consentSettingsError}</p>}
-          {consentNotice && <p className="student-form-notice" role="status">{consentNotice}</p>}
-          <label className="student-consent-toggle">
-            <input
-              type="checkbox"
-              checked={publicInitialsConsent}
-              disabled={savingConsent || Boolean(consentSettingsError)}
-              onChange={(event) => updatePublicInitialsConsent(event.target.checked)}
-            />
-            <span>Allow my initials to appear</span>
-          </label>
-        </section>
-      )}
     </div>
   );
 }

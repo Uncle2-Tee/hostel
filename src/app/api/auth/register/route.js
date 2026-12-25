@@ -33,7 +33,6 @@ export async function POST(request) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const institution = typeof body.institution === "string" ? body.institution.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
-  const publicInitialsConsent = body.publicInitialsConsent === true;
   const studentNumber = `STU-${randomBytes(16).toString("hex").toUpperCase()}`;
 
   if (
@@ -66,7 +65,6 @@ export async function POST(request) {
           lastName,
           email,
           passwordHash,
-          publicInitialsConsent,
           student: {
             create: {
               studentNumber,

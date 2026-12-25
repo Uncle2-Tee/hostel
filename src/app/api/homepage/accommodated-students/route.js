@@ -30,13 +30,10 @@ export async function GET() {
   }
 
   try {
-    const [studentCount, consentingStudents] = await Promise.all([
+    const [studentCount, accommodatedStudents] = await Promise.all([
       prisma.user.count({ where: activePaidStudentWhere }),
       prisma.user.findMany({
-        where: {
-          ...activePaidStudentWhere,
-          publicInitialsConsent: true,
-        },
+        where: activePaidStudentWhere,
         select: { firstName: true, lastName: true },
         orderBy: { createdAt: "desc" },
         take: 3,
@@ -46,7 +43,7 @@ export async function GET() {
     return NextResponse.json(
       {
         studentCount,
-        initials: consentingStudents.map(({ firstName, lastName }) =>
+        initials: accommodatedStudents.map(({ firstName, lastName }) =>
           getInitials(firstName, lastName)
         ),
       },

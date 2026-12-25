@@ -74,7 +74,7 @@ export default function AccommodatedStudents() {
   return (
     <div className="hero-trust" aria-live="polite">
       {summary?.initials.length > 0 && (
-        <div className="avatar-stack" aria-label="Students who chose to show their initials">
+        <div className="avatar-stack" aria-label="Initials of accommodated students">
           {summary.initials.map((initials, index) => (
             <span key={`${initials}-${index}`}>{initials}</span>
           ))}

@@ -132,7 +132,7 @@ export default function SiteHeader() {
               className={`mobile-bottom-link${isActive ? " active" : ""}`}
               aria-current={isActive ? "page" : undefined}
             >
-              <Icon size={24} strokeWidth={2.2} aria-hidden="true" />
+              <Icon size={22} strokeWidth={2.2} aria-hidden="true" />
               <span>{label}</span>
             </Link>
           );
