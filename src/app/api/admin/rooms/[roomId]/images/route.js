@@ -11,6 +11,17 @@ function responseError(status, message) {
   return NextResponse.json({ error: message }, { status });
 }
 
+function isMissingStorageBucket(status, responseBody) {
+  if (status === 404) return true;
+
+  try {
+    const details = JSON.parse(responseBody);
+    return details.code === "NoSuchBucket" || String(details.statusCode) === "404";
+  } catch {
+    return false;
+  }
+}
+
 function getImageExtension(type, bytes) {
   if (
     type === "image/jpeg" &&
@@ -148,8 +159,31 @@ export async function POST(request, context) {
       signal: AbortSignal.timeout(30000),
     });
     if (!upload.ok) {
-      console.error("Supabase room photo upload failed with status:", upload.status);
-      return responseError(502, "Photo upload failed. Check that the room-images bucket exists in Supabase Storage.");
+      const uploadError = await upload.text();
+      console.error("Supabase room photo upload failed:", {
+        status: upload.status,
+        response: uploadError.slice(0, 500),
+      });
+
+      if (isMissingStorageBucket(upload.status, uploadError)) {
+        return responseError(
+          502,
+          `Supabase Storage bucket "${storage.bucket}" was not found. Apply the database migrations or create that public bucket in Supabase Storage.`
+        );
+      }
+      if (upload.status === 401 || upload.status === 403) {
+        return responseError(
+          502,
+          "Supabase Storage rejected the server credentials. Check that SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY belong to the same project."
+        );
+      }
+      if (upload.status === 413) {
+        return responseError(413, "The Supabase Storage bucket limit is below the 4 MB room photo limit.");
+      }
+      if (upload.status === 415) {
+        return responseError(415, "The Supabase Storage bucket does not allow this image format.");
+      }
+      return responseError(502, `Supabase Storage rejected the photo upload (HTTP ${upload.status}). Check the server logs.`);
     }
 
     try {
