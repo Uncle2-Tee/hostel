@@ -53,10 +53,6 @@ async function requestRoomAvailability() {
       const response = await fetch("/api/rooms", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) {
-        if (attempt < 1 && response.status >= 500) {
-          await waitBeforeRetry(attempt, 1000);
-          continue;
-        }
         throw new Error(result.error || "Could not load live room availability.");
       }
       if (!Array.isArray(result.rooms)) {
@@ -67,7 +63,11 @@ async function requestRoomAvailability() {
       return { rooms: result.rooms, isStale: false };
     } catch (error) {
       lastError = error;
-      if (attempt < 1) await waitBeforeRetry(attempt);
+      if (attempt < 1 && error instanceof TypeError) {
+        await waitBeforeRetry(attempt);
+        continue;
+      }
+      break;
     }
   }
 

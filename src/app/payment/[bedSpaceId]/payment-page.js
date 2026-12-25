@@ -74,7 +74,10 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     }
 
     const cachedAvailability = getCachedRoomAvailability();
-    if (cachedAvailability && bookingReference) {
+    const hasUsableCachedAvailability =
+      cachedAvailability &&
+      (bookingReference || !shouldRefreshRoomAvailability(cachedAvailability));
+    if (hasUsableCachedAvailability) {
       Promise.resolve().then(() => {
         if (!active) return;
         applyAvailability(cachedAvailability);
@@ -272,7 +275,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         <div className="booking-layout">
           <article className="booking-room-card">
             <div className="booking-room-image">
-              <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 700px) 100vw, 300px" />
+              <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 700px) 100vw, 300px" loading="eager" />
             </div>
             <div className="booking-room-info">
               <span className={`room-status ${bedSpace.status}`}>
@@ -298,7 +301,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                 </p>
                 {message && <p className="booking-message" role="alert">{message}</p>}
                 {paymentEmailField}
-                <button className="btn btn-primary" type="button" onClick={submitPayment} disabled={submitting}>
+                <button className="btn btn-primary" type="button" onClick={submitPayment} disabled={submitting} aria-busy={submitting}>
                   {submitting ? "Opening Paystack checkout…" : `Pay now · GHS ${bedSpace.price.toLocaleString()}`}
                 </button>
                 <p className="booking-note">Prefer to pay later? Reserve this bed for 48 hours instead.</p>
@@ -329,7 +332,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                 </p>
                 {message && <p className="booking-message" role="alert">{message}</p>}
                 {paymentEmailField}
-                <button className="btn btn-primary" type="submit" disabled={submitting}>
+                <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>
                   {submitting
                     ? activePaymentReference ? "Verifying payment…" : "Opening Paystack checkout…"
                     : `Pay securely · GHS ${bedSpace.price.toLocaleString()}`}

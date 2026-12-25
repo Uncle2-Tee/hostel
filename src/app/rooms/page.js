@@ -5,22 +5,19 @@ import Image from "next/image";
 import Link from "next/link";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
-import { hostels, rooms } from "@/data/hostels";
+import { rooms as configuredBedSpaces } from "@/data/hostels";
 import { compareRoomNumbers } from "@/lib/room-order";
-import { fetchRoomAvailability, rememberRoomAvailability } from "@/lib/room-availability";
+import {
+  fetchRoomAvailability,
+  getCachedRoomAvailability,
+  rememberRoomAvailability,
+} from "@/lib/room-availability";
 
 const fallbackRoomImage =
   "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
+const availabilityFreshForMs = 30000;
 
-function getRoomStatus(bedSpaces, availableSpaces) {
-  if (availableSpaces.length > 0) return "available";
-  if (bedSpaces.every((bedSpace) => bedSpace.status === "paid")) return "paid";
-  if (bedSpaces.every((bedSpace) => bedSpace.status === "reserved")) return "reserved";
-  if (bedSpaces.some((bedSpace) => bedSpace.status === "maintenance")) return "maintenance";
-  return "unavailable";
-}
-
-function getFallbackRoomListings(bedSpaces) {
+function getConfiguredRoomListings(bedSpaces) {
   const groupedRooms = new Map();
   for (const bedSpace of bedSpaces) {
     const roomId = bedSpace.roomId ?? bedSpace.id;
@@ -28,24 +25,20 @@ function getFallbackRoomListings(bedSpaces) {
     groupedRooms.get(roomId).push(bedSpace);
   }
 
-  return Array.from(groupedRooms, ([roomId, roomBedSpaces]) => {
-    const availableBedSpaces = roomBedSpaces.filter((bedSpace) => bedSpace.status === "available");
-    const representativeBedSpace = availableBedSpaces[0] ?? roomBedSpaces[0];
-
+  return Array.from(groupedRooms, ([id, roomBedSpaces]) => {
+    const room = roomBedSpaces[0];
     return {
-      id: roomId,
-      bedSpaceId: availableBedSpaces[0]?.id ?? null,
-      hostelId: representativeBedSpace.hostelId,
-      blockName: representativeBedSpace.blockName,
-      floorNumber: representativeBedSpace.floorNumber,
-      roomNumber: representativeBedSpace.roomNumber,
-      capacity: representativeBedSpace.capacity ?? roomBedSpaces.length,
-      availableSpaces: availableBedSpaces.length,
-      status: getRoomStatus(roomBedSpaces, availableBedSpaces),
-      price: representativeBedSpace.price,
-      image: representativeBedSpace.image,
+      id,
+      blockName: room.blockName,
+      floorNumber: room.floorNumber,
+      roomNumber: room.roomNumber,
+      capacity: room.capacity ?? roomBedSpaces.length,
+      availableSpaces: 0,
+      status: "unavailable",
+      price: room.price,
+      image: room.image,
     };
-  }).sort((left, right) => compareRoomNumbers(left.roomNumber, right.roomNumber));
+  });
 }
 
 function getRoomGroups(roomList) {
@@ -78,9 +71,8 @@ function getFloorLabel(number) {
   return `Floor ${number}`;
 }
 
-function RoomCard({ room, index }) {
-  const hostel = hostels.find((item) => item.id === room.hostelId);
-  const hostelName = room.hostelName ?? hostel?.name ?? "Tripple Blessed Hostel";
+function RoomCard({ room, index, availabilityPending }) {
+  const hostelName = room.hostelName ?? "Tripple Blessed Hostel";
   const image =
     typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
   const hasMyReservation = Boolean(room.myReservedBedSpaceId);
@@ -97,7 +89,9 @@ function RoomCard({ room, index }) {
     room.myPendingPaymentBedSpaceId ??
     (room.status === "available" ? room.bedSpaceId : null);
   const statusLabel =
-    hasMyPaidBooking
+    availabilityPending
+      ? "Checking availability"
+      : hasMyPaidBooking
       ? "Paid for you"
       : hasMyPaymentHold
         ? "Payment in progress"
@@ -119,7 +113,7 @@ function RoomCard({ room, index }) {
     <article className="room-result">
       <div className="room-result-image">
         <Image src={image} alt={`Room ${room.roomNumber} at ${hostelName}`} fill sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 25vw" loading={index < 2 ? "eager" : "lazy"} />
-        <span className={`room-status ${hasMyPaidBooking ? "paid" : hasMyReservation || hasMyPaymentHold ? "reserved" : room.status}`}>{statusLabel}</span>
+        <span className={`room-status ${availabilityPending ? "unavailable" : hasMyPaidBooking ? "paid" : hasMyReservation || hasMyPaymentHold ? "reserved" : room.status}`}>{statusLabel}</span>
       </div>
       <div className="room-result-body">
         <div className="room-title-row">
@@ -127,11 +121,17 @@ function RoomCard({ room, index }) {
           <strong className="room-card-price">GHS {room.price.toLocaleString()}</strong>
         </div>
         <p className="room-availability">
-          {availableSpaces} of {capacity} {capacity === 1 ? "spot" : "spots"} available
+          {availabilityPending
+            ? "Confirming current availability…"
+            : `${availableSpaces} of ${capacity} ${capacity === 1 ? "spot" : "spots"} available`}
         </p>
         {room.description && <p className="room-description">{room.description}</p>}
         <div className={`room-actions${room.status === "paid" || hasMyPaidBooking ? " room-actions-single" : ""}`}>
-          {room.status === "paid" || hasMyPaidBooking ? (
+          {availabilityPending ? (
+            <button type="button" className="reserve-button room-unavailable" disabled>
+              Checking…
+            </button>
+          ) : room.status === "paid" || hasMyPaidBooking ? (
             <button type="button" className="reserve-button room-unavailable" disabled>
               Paid
             </button>
@@ -146,7 +146,7 @@ function RoomCard({ room, index }) {
               {statusLabel}
             </button>
           )}
-          {room.status !== "paid" && !hasMyPaidBooking &&
+          {!availabilityPending && room.status !== "paid" && !hasMyPaidBooking &&
             (reservedBedSpaceId || room.status === "reserved" || room.status === "available") && (
               paymentBedSpaceId ? (
                 <Link href={`/payment/${paymentBedSpaceId}`} className="pay-button">Pay</Link>
@@ -163,11 +163,32 @@ function RoomCard({ room, index }) {
 export default function RoomsPage() {
   const [liveRooms, setLiveRooms] = useState(null);
   const [availabilityIsStale, setAvailabilityIsStale] = useState(false);
+  const [availabilityLoadFailed, setAvailabilityLoadFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     let refreshTimer;
+    let scheduledRefreshTimer;
+    let freshnessTimer;
+    let retryTimer;
+    let retryDelayMs = 2000;
     let isRefreshing = false;
+
+    function scheduleRetry() {
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined;
+        if (document.visibilityState === "visible") refreshRooms();
+      }, retryDelayMs);
+      retryDelayMs = Math.min(retryDelayMs * 2, 30000);
+    }
+
+    function scheduleStaleAvailability(delay) {
+      window.clearTimeout(freshnessTimer);
+      freshnessTimer = window.setTimeout(() => {
+        if (active) setAvailabilityIsStale(true);
+      }, delay);
+    }
 
     async function refreshRooms() {
       if (!active || isRefreshing) return;
@@ -177,35 +198,83 @@ export default function RoomsPage() {
         if (active) {
           setLiveRooms(availability.rooms);
           setAvailabilityIsStale(availability.isStale);
-          if (!availability.isStale) rememberRoomAvailability(availability.rooms);
-          if (!refreshTimer) {
-            refreshTimer = window.setInterval(() => {
-              if (document.visibilityState === "visible") refreshRooms();
-            }, 30000);
+          setAvailabilityLoadFailed(availability.isStale);
+          if (availability.isStale) {
+            window.clearTimeout(freshnessTimer);
+            window.clearInterval(refreshTimer);
+            refreshTimer = undefined;
+            scheduleRetry();
+          } else {
+            window.clearTimeout(retryTimer);
+            retryTimer = undefined;
+            retryDelayMs = 2000;
+            rememberRoomAvailability(availability.rooms);
+            scheduleStaleAvailability(availabilityFreshForMs);
+            if (!refreshTimer) {
+              refreshTimer = window.setInterval(() => {
+                if (document.visibilityState === "visible") refreshRooms();
+              }, availabilityFreshForMs);
+            }
           }
         }
-      } catch (error) {
-        if (active) console.error("Could not refresh room availability:", error);
+      } catch {
+        if (active) {
+          setAvailabilityLoadFailed(true);
+          setAvailabilityIsStale(true);
+          window.clearTimeout(freshnessTimer);
+          window.clearInterval(refreshTimer);
+          refreshTimer = undefined;
+          scheduleRetry();
+        }
       } finally {
         isRefreshing = false;
       }
     }
 
     function refreshWhenVisible() {
-      if (document.visibilityState === "visible") refreshRooms();
+      if (document.visibilityState === "visible") {
+        window.clearTimeout(scheduledRefreshTimer);
+        scheduledRefreshTimer = undefined;
+        refreshRooms();
+      }
+    }
+
+    const cachedAvailability = getCachedRoomAvailability();
+    if (cachedAvailability) {
+      Promise.resolve().then(() => {
+        if (active) {
+          setLiveRooms(cachedAvailability.rooms);
+          const cachedIsFresh = cachedAvailability.ageMs <= availabilityFreshForMs;
+          setAvailabilityIsStale(!cachedIsFresh);
+          if (cachedIsFresh) {
+            const refreshDelay = availabilityFreshForMs - cachedAvailability.ageMs;
+            scheduleStaleAvailability(refreshDelay);
+            scheduledRefreshTimer = window.setTimeout(() => {
+              scheduledRefreshTimer = undefined;
+              if (document.visibilityState === "visible") refreshRooms();
+            }, refreshDelay);
+          }
+        }
+      });
     }
 
     document.addEventListener("visibilitychange", refreshWhenVisible);
-    refreshRooms();
+    if (!cachedAvailability || cachedAvailability.ageMs > availabilityFreshForMs) {
+      refreshRooms();
+    }
 
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
+      window.clearTimeout(scheduledRefreshTimer);
+      window.clearTimeout(freshnessTimer);
+      window.clearTimeout(retryTimer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, []);
 
-  const roomList = liveRooms ?? getFallbackRoomListings(rooms);
+  const hasFreshAvailability = liveRooms !== null && !availabilityIsStale;
+  const roomList = liveRooms ?? getConfiguredRoomListings(configuredBedSpaces);
   const roomGroups = getRoomGroups(roomList);
 
   return (
@@ -217,9 +286,9 @@ export default function RoomsPage() {
           <span className="section-kicker">Tripple Blessed Hostel · Accra</span>
           <p>Browse available rooms by block and floor.</p>
         </header>
-        {availabilityIsStale && (
+        {availabilityLoadFailed && (
           <p className="room-count" role="status">
-            Showing recently saved availability. The server will recheck before confirming a reservation.
+            Room availability is temporarily delayed. Checking again automatically.
           </p>
         )}
         <div className="room-block-list">
@@ -242,7 +311,12 @@ export default function RoomsPage() {
                   </header>
                   <div className="rooms-list">
                     {floor.rooms.map((room, index) => (
-                      <RoomCard key={room.id} room={room} index={index} />
+                      <RoomCard
+                        key={room.id}
+                        room={room}
+                        index={index}
+                        availabilityPending={!hasFreshAvailability}
+                      />
                     ))}
                   </div>
                 </section>

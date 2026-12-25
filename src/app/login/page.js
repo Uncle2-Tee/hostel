@@ -101,7 +101,7 @@ function LoginForm() {
             </div>
           )}
           {error && <p className="form-message" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary login-submit" disabled={loading}>
+          <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading}>
             <span>{loading ? "Signing in…" : "Login"}</span>
             <span className="login-submit-arrow"><ArrowRight size={21} /></span>
           </button>
@@ -121,11 +121,7 @@ function LoginForm() {
                 Create a student account
               </Link>
             </p>
-          ) : (
-            <p>
-              Student? <Link href="/login">Sign in with your email</Link>
-            </p>
-          )}
+          ) : null}
         </form>
       </section>
     </main>

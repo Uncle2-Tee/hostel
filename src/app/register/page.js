@@ -69,7 +69,7 @@ export default function RegisterPage() {
             </button>
           </div>
           {error && <p className="form-message" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary login-submit" disabled={loading}>
+          <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading}>
             <span>{loading ? "Creating account…" : "Create account"}</span>
             <span className="login-submit-arrow"><ArrowRight size={21} /></span>
           </button>

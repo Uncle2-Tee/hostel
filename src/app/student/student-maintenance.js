@@ -205,7 +205,7 @@ export default function StudentMaintenance() {
               placeholder="Describe the maintenance problem..."
             />
           </label>
-          <button className="btn btn-primary" type="submit" disabled={submitting}>
+          <button className="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>
             {submitting ? "Sending…" : "Send"}
           </button>
         </form>

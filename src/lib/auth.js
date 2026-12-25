@@ -61,10 +61,19 @@ export async function getAuthenticatedUser() {
 
 export function isSameOrigin(request) {
   const origin = request.headers.get("origin");
-  if (!origin) return true;
+  const requestOrigin = new URL(request.url).origin;
+  if (origin) {
+    try {
+      return new URL(origin).origin === requestOrigin;
+    } catch {
+      return false;
+    }
+  }
 
+  const referer = request.headers.get("referer");
+  if (!referer) return false;
   try {
-    return new URL(origin).origin === new URL(request.url).origin;
+    return new URL(referer).origin === requestOrigin;
   } catch {
     return false;
   }

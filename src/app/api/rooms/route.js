@@ -3,7 +3,46 @@ import { connection } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { compareRoomNumbers } from "@/lib/room-order";
-import { expireReservations } from "@/lib/reservations";
+
+const reservingBookingStatuses = ["PENDING", "RESERVED"];
+const paidPaymentStatuses = ["PAID", "PARTIALLY_PAID"];
+
+function isActiveBooking(booking, now) {
+  return (
+    booking.status === "CONFIRMED" ||
+    (reservingBookingStatuses.includes(booking.status) && booking.expiresAt > now) ||
+    (reservingBookingStatuses.includes(booking.status) &&
+      booking.payments.some((payment) => paidPaymentStatuses.includes(payment.status)))
+  );
+}
+
+function isExpiredUnpaidBooking(booking, now) {
+  return (
+    reservingBookingStatuses.includes(booking.status) &&
+    booking.expiresAt &&
+    booking.expiresAt <= now &&
+    !booking.payments.some((payment) => paidPaymentStatuses.includes(payment.status))
+  );
+}
+
+function isCurrentUserBooking(booking, userId, now) {
+  return (
+    booking.studentId === userId &&
+    ((reservingBookingStatuses.includes(booking.status) && booking.expiresAt > now) ||
+      (booking.status === "CONFIRMED" && booking.allocation?.status === "ACTIVE"))
+  );
+}
+
+function getLiveBedSpaceStatus(bedSpace, now) {
+  if (
+    bedSpace.status === "RESERVED" &&
+    bedSpace.bookings.some((booking) => isExpiredUnpaidBooking(booking, now)) &&
+    !bedSpace.bookings.some((booking) => isActiveBooking(booking, now))
+  ) {
+    return "AVAILABLE";
+  }
+  return bedSpace.status;
+}
 
 function getRoomStatus(bedSpaces, availableSpaces) {
   if (availableSpaces.length > 0) return "available";
@@ -37,63 +76,67 @@ export async function GET() {
   }
 
   try {
-    await expireReservations();
-    const user = await getAuthenticatedUser();
     const now = new Date();
-    const rooms = await prisma.room.findMany({
-      where: {
-        operationalStatus: "ACTIVE",
-        bedSpaces: { some: {} },
-      },
-      include: {
-        bedSpaces: {
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            pricePaisa: true,
-            ...(user
-              ? {
-                  bookings: {
-                    where: {
-                      studentId: user.id,
-                      OR: [
-                        {
-                          status: { in: ["PENDING", "RESERVED"] },
-                          expiresAt: { gt: now },
-                        },
-                        {
-                          status: "CONFIRMED",
-                          allocation: { is: { status: "ACTIVE" } },
-                        },
-                      ],
-                    },
-                    select: {
-                      id: true,
-                      status: true,
-                      allocation: { select: { bedSpaceId: true, status: true } },
-                    },
-                    take: 1,
-                  },
-                }
-              : {}),
-          },
-          orderBy: { code: "asc" },
+    const [user, rooms] = await Promise.all([
+      getAuthenticatedUser(),
+      prisma.room.findMany({
+        relationLoadStrategy: "join",
+        where: {
+          operationalStatus: "ACTIVE",
+          bedSpaces: { some: {} },
         },
-        category: true,
-        images: { orderBy: { position: "asc" }, take: 1 },
-        floor: {
-          include: {
-            block: {
-              include: {
-                hostel: { select: { id: true, name: true, address: true, city: true } },
+        include: {
+          bedSpaces: {
+            select: {
+              id: true,
+              code: true,
+              status: true,
+              pricePaisa: true,
+              bookings: {
+                  where: {
+                    OR: [
+                      { status: "CONFIRMED" },
+                      {
+                        status: { in: reservingBookingStatuses },
+                        expiresAt: { gt: now },
+                      },
+                      {
+                        status: { in: reservingBookingStatuses },
+                        payments: { some: { status: { in: paidPaymentStatuses } } },
+                      },
+                      {
+                        status: { in: reservingBookingStatuses },
+                        expiresAt: { lte: now },
+                        payments: { none: { status: { in: paidPaymentStatuses } } },
+                      },
+                    ],
+                  },
+                  select: {
+                    studentId: true,
+                    status: true,
+                    expiresAt: true,
+                    allocation: { select: { bedSpaceId: true, status: true } },
+                    payments: { select: { status: true } },
+                  },
+              },
+            },
+            orderBy: { code: "asc" },
+          },
+          category: true,
+          images: { orderBy: { position: "asc" }, take: 1 },
+          floor: {
+            include: {
+              block: {
+                  include: {
+                    hostel: { select: { id: true, name: true, address: true, city: true } },
+                  },
               },
             },
           },
         },
-      },
-      orderBy: { number: "asc" },
-    });
+        orderBy: { number: "asc" },
+      }),
+    ]);
 
     const sortedRooms = [...rooms].sort((left, right) =>
       compareRoomNumbers(left.number, right.number)
@@ -102,36 +145,46 @@ export async function GET() {
     const response = NextResponse.json({
       rooms: sortedRooms.map((room) => {
         const hostel = room.floor.block.hostel;
-        const availableBedSpaces = room.bedSpaces.filter(
+        const bedSpaces = room.bedSpaces.map((bedSpace) => ({
+          ...bedSpace,
+          status: getLiveBedSpaceStatus(bedSpace, now),
+        }));
+        const availableBedSpaces = bedSpaces.filter(
           (bedSpace) => bedSpace.status === "AVAILABLE"
         );
         const representativeBedSpace = availableBedSpaces[0] ?? room.bedSpaces[0];
         const userReservedBedSpace = user
-          ? room.bedSpaces.find(
+          ? bedSpaces.find(
               (bedSpace) =>
                 bedSpace.status === "RESERVED" &&
                 bedSpace.bookings.some(
                   (booking) =>
-                    booking.status === "RESERVED" ||
-                    (booking.status === "CONFIRMED" &&
-                      booking.allocation?.status === "ACTIVE" &&
-                      booking.allocation.bedSpaceId === bedSpace.id)
+                    isCurrentUserBooking(booking, user.id, now) &&
+                    (booking.status === "RESERVED" ||
+                      (booking.status === "CONFIRMED" &&
+                        booking.allocation?.status === "ACTIVE" &&
+                        booking.allocation.bedSpaceId === bedSpace.id))
                 )
             )
           : null;
         const userPaymentHoldBedSpace = user
-          ? room.bedSpaces.find(
+          ? bedSpaces.find(
               (bedSpace) =>
                 bedSpace.status === "RESERVED" &&
-                bedSpace.bookings.some((booking) => booking.status === "PENDING")
+                bedSpace.bookings.some(
+                  (booking) =>
+                    isCurrentUserBooking(booking, user.id, now) &&
+                    booking.status === "PENDING"
+                )
             )
           : null;
         const userPaidBedSpace = user
-          ? room.bedSpaces.find(
+          ? bedSpaces.find(
               (bedSpace) =>
                 bedSpace.status === "PAID" &&
                 bedSpace.bookings.some(
                   (booking) =>
+                    isCurrentUserBooking(booking, user.id, now) &&
                     booking.status === "CONFIRMED" &&
                     booking.allocation?.status === "ACTIVE" &&
                     booking.allocation.bedSpaceId === bedSpace.id
@@ -153,12 +206,12 @@ export async function GET() {
           roomNumber: room.number,
           description: room.description,
           type: room.category.name,
-          status: getRoomStatus(room.bedSpaces, availableBedSpaces),
+          status: getRoomStatus(bedSpaces, availableBedSpaces),
           capacity: room.capacity,
           availableSpaces: availableBedSpaces.length,
           price: representativeBedSpace.pricePaisa / 100,
           image: room.images[0]?.url ?? "",
-          bedSpaces: room.bedSpaces.map((bedSpace) => ({
+          bedSpaces: bedSpaces.map((bedSpace) => ({
             id: bedSpace.id,
             code: bedSpace.code,
             status: bedSpace.status.toLowerCase(),

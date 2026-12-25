@@ -26,43 +26,41 @@ async function expireExpiredBookings() {
         FOR UPDATE
       `;
 
-      let expiredCount = 0;
-      for (const bedSpace of bedSpaces) {
-        const expired = await transaction.booking.updateMany({
-          where: {
-            bedSpaceId: bedSpace.id,
-            status: { in: ["PENDING", "RESERVED"] },
-            expiresAt: { lte: now },
-            payments: { none: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
-          },
-          data: { status: "EXPIRED" },
-        });
-        expiredCount += expired.count;
+      if (bedSpaces.length === 0) return 0;
 
-        const active = await transaction.booking.findFirst({
-          where: {
-            bedSpaceId: bedSpace.id,
-            OR: [
-              { status: "CONFIRMED" },
-              { status: "PENDING", expiresAt: { gt: now } },
-              { status: "RESERVED", expiresAt: { gt: now } },
-              {
-                status: { in: ["PENDING", "RESERVED"] },
-                payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
-              },
-            ],
-          },
-          select: { id: true },
-        });
-        if (!active) {
-          await transaction.bedSpace.updateMany({
-            where: { id: bedSpace.id, status: "RESERVED" },
-            data: { status: "AVAILABLE" },
-          });
-        }
-      }
+      const bedSpaceIds = bedSpaces.map(({ id }) => id);
+      const expired = await transaction.booking.updateMany({
+        where: {
+          bedSpaceId: { in: bedSpaceIds },
+          status: { in: ["PENDING", "RESERVED"] },
+          expiresAt: { lte: now },
+          payments: { none: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+        },
+        data: { status: "EXPIRED" },
+      });
 
-      return expiredCount;
+      await transaction.bedSpace.updateMany({
+        where: {
+          id: { in: bedSpaceIds },
+          status: "RESERVED",
+          bookings: {
+            none: {
+              OR: [
+                { status: "CONFIRMED" },
+                { status: "PENDING", expiresAt: { gt: now } },
+                { status: "RESERVED", expiresAt: { gt: now } },
+                {
+                  status: { in: ["PENDING", "RESERVED"] },
+                  payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+                },
+              ],
+            },
+          },
+        },
+        data: { status: "AVAILABLE" },
+      });
+
+      return expired.count;
     },
     {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,

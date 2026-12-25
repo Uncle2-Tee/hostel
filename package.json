@@ -24,7 +24,7 @@
     "lucide-react": "^1.89.0",
     "next": "16.5.1",
     "next-themes": "^0.4.6",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^10.6.11",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
@@ -37,5 +37,10 @@
     "eslint-config-next": "16.5.1",
     "prisma": "^6.19.3",
     "tailwindcss": "4.3.3"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true
   }
 }

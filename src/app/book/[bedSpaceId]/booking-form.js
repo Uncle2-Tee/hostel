@@ -79,7 +79,7 @@ export default function BookingForm({ bedSpaceId }) {
       setListing(room && bedSpace ? { room, bedSpace } : null);
       setRoomNotFound(!room || !bedSpace);
       if (!room || !bedSpace) {
-        setLoadError("This bed space could not be found.");
+        setLoadError("This room link may be out of date. Return to the rooms page and choose a current listing.");
       } else if (bedSpace.status !== "available") {
         setLoadError("This bed space is no longer available.");
       } else {
@@ -167,7 +167,7 @@ export default function BookingForm({ bedSpaceId }) {
         <div className="booking-content">
           <Link href="/rooms" className="rooms-home-link"><ArrowLeft size={15} /> Back to rooms</Link>
           <section className="booking-card">
-            <h1>{roomNotFound ? "Room not found" : listing ? "Bed space unavailable" : "Availability temporarily unavailable"}</h1>
+            <h1>{roomNotFound ? "Room unavailable" : listing ? "Bed space unavailable" : "Availability temporarily unavailable"}</h1>
             <p role="alert">{loadError || "Could not load live room availability. Please try again."}</p>
             {!roomNotFound && (
               <button
@@ -267,14 +267,9 @@ export default function BookingForm({ bedSpaceId }) {
                   className="btn btn-primary"
                   type="submit"
                   disabled={submitting || periodLoading || !currentPeriod || Boolean(periodLoadError)}
+                  aria-busy={submitting}
                 >
-                  {submitting
-                    ? "Reserving…"
-                    : periodLoading
-                      ? "Loading session…"
-                      : !currentPeriod || periodLoadError
-                        ? "Reservations unavailable"
-                        : "Confirm reservation"}
+                  Confirm reservation
                 </button>
               <p className="booking-note">You’ll need to sign in and provide your name and phone number to reserve.</p>
               </form>

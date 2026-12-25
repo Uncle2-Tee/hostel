@@ -120,7 +120,7 @@ export default function ForgotPasswordPage() {
                     />
                   </div>
                   {error && <p className="form-message" role="alert">{error}</p>}
-                  <button type="submit" className="btn btn-primary login-submit" disabled={loading}>
+                  <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading}>
                     <span>{loading ? "Sending code…" : "Send reset code"}</span>
                     <span className="login-submit-arrow"><ArrowRight size={21} /></span>
                   </button>
@@ -169,7 +169,7 @@ export default function ForgotPasswordPage() {
                   </div>
                   {message && <p className="forgot-notice" role="status">{message}</p>}
                   {error && <p className="form-message" role="alert">{error}</p>}
-                  <button type="submit" className="btn btn-primary login-submit" disabled={loading}>
+                  <button type="submit" className="btn btn-primary login-submit" disabled={loading} aria-busy={loading}>
                     <span>{loading ? "Updating password…" : "Reset password"}</span>
                     <span className="login-submit-arrow"><ArrowRight size={21} /></span>
                   </button>
@@ -177,7 +177,7 @@ export default function ForgotPasswordPage() {
                     <button type="button" onClick={() => { setStep("email"); setError(""); setMessage(""); }}>
                       <ArrowLeft size={14} /> Change email
                     </button>
-                    <button type="button" onClick={() => sendCode(email)} disabled={loading || resendSeconds > 0}>
+                    <button type="button" onClick={() => sendCode(email)} disabled={loading || resendSeconds > 0} aria-busy={loading}>
                       {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : "Resend code"}
                     </button>
                   </div>

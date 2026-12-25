@@ -204,6 +204,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   const mobileMenuButtonRef = useRef(null);
   const mobileMenuRef = useRef(null);
   const mobileMenuWasOpen = useRef(false);
+  const dashboardRequestSequence = useRef(0);
   const [studentEditor, setStudentEditor] = useState(null);
   const [periodEditor, setPeriodEditor] = useState(null);
   const [academicYearOptionEnd, setAcademicYearOptionEnd] = useState(2045);
@@ -270,6 +271,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
     requestedSection = section,
     includeSummary = true
   ) => {
+    const requestSequence = ++dashboardRequestSequence.current;
     setRefreshing(true);
     setError("");
     setErrorStatus(0);
@@ -283,6 +285,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       const query = `?${params.toString()}`;
       const response = await fetch(`/api/admin/overview${query}`, { cache: "default" });
       const result = await response.json();
+      if (requestSequence !== dashboardRequestSequence.current) return;
       if (!response.ok) {
         setError(result.error || "Could not load the admin dashboard.");
         setErrorStatus(response.status);
@@ -309,10 +312,11 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         return nextSections;
       });
     } catch (loadError) {
+      if (requestSequence !== dashboardRequestSequence.current) return;
       console.error("Could not load the admin dashboard:", loadError);
       setError("Could not load dashboard data. Check your connection and try again.");
     } finally {
-      setRefreshing(false);
+      if (requestSequence === dashboardRequestSequence.current) setRefreshing(false);
     }
   }, [selectedPeriodId, section, loadedSections]);
 
@@ -354,7 +358,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       }
       setNotice(result.message);
       setStudentHistoryById({});
-      await loadDashboard();
+      void loadDashboard(selectedPeriodId, section, true);
       return true;
     } catch (actionError) {
       setError(actionError.message);
@@ -431,7 +435,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       if (!response.ok) throw new Error(result.error || "Could not upload the room photo.");
       form.reset();
       setNotice(result.message);
-      await loadDashboard(selectedPeriodId, "rooms", true);
+      void loadDashboard(selectedPeriodId, "rooms", true);
     } catch (uploadError) {
       setError(uploadError.message);
     } finally {
@@ -624,7 +628,12 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             {errorStatus === 503 && <p>Check the database connection or retry the action after a moment.</p>}
           </div>
         )}
-        {notice && <p className="admin-notice" role="status">{notice}</p>}
+        {(notice || refreshing) && (
+          <p className="admin-notice" role="status">
+            {notice}
+            {refreshing && <span>{notice ? " Refreshing dashboard…" : "Refreshing dashboard…"}</span>}
+          </p>
+        )}
 
         {roomEditorOpen && (
           <div className="admin-modal-backdrop">
@@ -663,7 +672,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               {error && <p className="admin-modal-error" role="alert">{error}</p>}
               <div className="admin-modal-actions">
                 <button className="btn btn-ghost" type="button" onClick={() => setRoomEditorOpen(false)}>Cancel</button>
-                <button className="btn btn-primary" type="submit" disabled={busyAction === "room-form" || !data?.roomOptions?.floors.length || !data.roomOptions.categories.some((category) => category.hostelId === data.roomOptions.floors.find((floor) => floor.id === roomFloorId)?.hostelId)}>
+                <button className="btn btn-primary" type="submit" aria-busy={busyAction === "room-form"} disabled={busyAction === "room-form" || !data?.roomOptions?.floors.length || !data.roomOptions.categories.some((category) => category.hostelId === data.roomOptions.floors.find((floor) => floor.id === roomFloorId)?.hostelId)}>
                   {busyAction === "room-form" ? "Creating…" : "Create room"}
                 </button>
               </div>
@@ -729,7 +738,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                 >
                   Cancel
                 </button>
-                <button className="btn btn-primary" type="submit" disabled={busyAction === "period-edit"}>
+                <button className="btn btn-primary" type="submit" aria-busy={busyAction === "period-edit"} disabled={busyAction === "period-edit"}>
                   {busyAction === "period-edit" ? "Saving…" : "Save session"}
                 </button>
               </div>
@@ -759,7 +768,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               {error && <p className="admin-modal-error" role="alert">{error}</p>}
               <div className="admin-modal-actions">
                 <button className="btn btn-ghost" type="button" onClick={() => setStudentEditor(null)}>Cancel</button>
-                <button className="btn btn-primary" type="submit" disabled={busyAction === "student-form"}>{busyAction === "student-form" ? "Saving…" : "Save student"}</button>
+                <button className="btn btn-primary" type="submit" aria-busy={busyAction === "student-form"} disabled={busyAction === "student-form"}>{busyAction === "student-form" ? "Saving…" : "Save student"}</button>
               </div>
             </form>
           </div>
@@ -887,6 +896,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                                 <button
                                   className="btn btn-ghost"
                                   type="submit"
+                                  aria-busy={busyAction === `${room.id}:image`}
                                   disabled={busyAction === `${room.id}:image`}
                                 >
                                   {busyAction === `${room.id}:image` ? "Uploading…" : "Upload photo"}
@@ -940,7 +950,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                                         }}
                                       />
                                     </label>
-                                    <button className="btn btn-primary" type="submit" disabled={busyAction === bed.id}>
+                                    <button className="btn btn-primary" type="submit" aria-busy={busyAction === bed.id} disabled={busyAction === bed.id}>
                                       {busyAction === bed.id ? "Saving…" : "Save price"}
                                     </button>
                                     <button
@@ -1045,6 +1055,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                               <button
                                 className={`admin-link-button ${student.status === "ACTIVE" ? "admin-danger-link" : ""}`}
                                 type="button"
+                                aria-busy={busyAction === student.id}
                                 disabled={busyAction === student.id}
                                 onClick={() => runAction({
                                   action: "student-status",
@@ -1207,19 +1218,21 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                               <button
                                 className="admin-period-action admin-period-action-deactivate"
                                 type="button"
+                                aria-busy={busyAction === period.id}
                                 disabled={busyAction === period.id || busyAction === "period-edit"}
                                 onClick={() => runAction({ action: "period-status", periodId: period.id, status: "INACTIVE" }, period.id)}
                               >
-                                Deactivate
+                                  {busyAction === period.id ? "Updating…" : "Deactivate"}
                               </button>
                             ) : (
                               <button
                                 className="admin-period-action admin-period-action-activate"
                                 type="button"
+                                aria-busy={busyAction === period.id}
                                 disabled={busyAction === period.id || busyAction === "period-edit"}
                                 onClick={() => runAction({ action: "period-status", periodId: period.id, status: "ACTIVE" }, period.id)}
                               >
-                                Activate
+                                  {busyAction === period.id ? "Updating…" : "Activate"}
                               </button>
                             )}
                           </div>
