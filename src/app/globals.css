@@ -1077,7 +1077,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     margin: 20px 0 15px;
     color: #fff;
     font-family: var(--font-geist-sans), Arial, sans-serif;
-    font-size: clamp(38px, 10.5vw, 48px);
+    font-size: clamp(34px, 9.2vw, 42px);
     font-weight: 650;
     line-height: .98;
     letter-spacing: -.05em;
@@ -1194,8 +1194,8 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(180deg, rgba(4, 14, 24, .2) 0%, rgba(4, 14, 24, .07) 24%, rgba(4, 14, 24, .13) 46%, rgba(4, 14, 24, .55) 68%, #06131f 91%),
-      linear-gradient(90deg, rgba(4, 14, 24, .6) 0%, rgba(4, 14, 24, .3) 42%, rgba(4, 14, 24, .08) 78%, rgba(4, 14, 24, .02) 100%);
+      linear-gradient(180deg, rgba(4, 14, 24, .08) 0%, rgba(4, 14, 24, .02) 25%, rgba(4, 14, 24, .02) 50%, rgba(4, 14, 24, .2) 70%, #06131f 97%),
+      linear-gradient(90deg, rgba(4, 14, 24, .38) 0%, rgba(4, 14, 24, .18) 42%, rgba(4, 14, 24, .025) 78%, transparent 100%);
     content: "";
   }
   .home-page .hero-image {
@@ -1209,7 +1209,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-page .hero-image img {
     object-position: 82% center;
-    filter: brightness(1.05) saturate(1.08);
+    filter: brightness(1.25) saturate(1.1);
   }
   .home-page .availability-card {
     position: relative;

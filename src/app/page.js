@@ -23,8 +23,7 @@ const mobileBenefits = [
 
 const desktopHeroImage =
   "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1400&q=88";
-const mobileHeroImage =
-  "https://images.unsplash.com/photo-1787784543094-38d1ad52db3a?auto=format&fit=crop&w=1200&q=88";
+const mobileHeroImage = "/images/mobile-hostel-hero.png";
 
 export default function Home() {
   const initialAvailableRoomCount = new Set(
