@@ -10,7 +10,6 @@ import {
   BedDouble,
   CirclePlay,
   Coins,
-  Heart,
   MapPin,
   ShieldCheck,
 } from "lucide-react";
@@ -136,7 +135,6 @@ export default function Home() {
                       fill
                       sizes="(max-width: 620px) 44vw, 1px"
                     />
-                    <span className="home-room-favorite"><Heart size={19} aria-hidden="true" /></span>
                   </div>
                   <div className="home-room-details">
                     <strong>{room.type} Room</strong>

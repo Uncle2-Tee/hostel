@@ -922,9 +922,9 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     background: transparent;
   }
   .home-page .site-header .brand {
-    max-width: calc(100% - 58px);
-    gap: 9px;
-    font-size: clamp(14px, 4.1vw, 18px);
+    max-width: calc(100% - 54px);
+    gap: 8px;
+    font-size: clamp(13px, 3.8vw, 16px);
     font-weight: 700;
     color: #f8fafc;
   }
@@ -941,10 +941,10 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     color: #22c55e;
   }
   .home-page .site-header .brand-mark {
-    width: 42px;
-    height: 42px;
-    flex-basis: 42px;
-    border-radius: 12px;
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    border-radius: 11px;
     color: #06131f;
     background: #fff;
   }
@@ -1036,7 +1036,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   .home-page .hero {
     position: relative;
     min-height: 0;
-    padding: calc(92px + env(safe-area-inset-top)) 20px 24px;
+    padding: calc(84px + env(safe-area-inset-top)) 18px 20px;
     display: block;
     overflow: hidden;
     background: #06131f;
@@ -1050,7 +1050,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-page .hero-verification {
     color: #f8fafc;
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0;
     line-height: 1.2;
@@ -1074,10 +1074,10 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     position: relative;
     z-index: 2;
     max-width: 500px;
-    margin: 20px 0 15px;
+    margin: 17px 0 13px;
     color: #fff;
     font-family: var(--font-geist-sans), Arial, sans-serif;
-    font-size: clamp(34px, 9.2vw, 42px);
+    font-size: clamp(31px, 8.2vw, 38px);
     font-weight: 650;
     line-height: .98;
     letter-spacing: -.05em;
@@ -1096,8 +1096,8 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     max-width: 440px;
     margin: 0;
     color: rgba(248, 250, 252, .9);
-    font-size: 15px;
-    line-height: 1.48;
+    font-size: 14px;
+    line-height: 1.45;
   }
   .home-page .hero-hostel-location {
     position: relative;
@@ -1125,21 +1125,21 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     position: relative;
     z-index: 2;
     width: 100%;
-    margin-top: 24px;
+    margin-top: 20px;
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
   .home-page .hero-actions .btn {
     width: 100%;
     min-width: 0;
-    height: 52px;
-    padding: 0 6px;
-    border-radius: 14px;
+    height: 48px;
+    padding: 0 5px;
+    border-radius: 12px;
     display: flex;
     justify-content: center;
     gap: 5px;
-    font-size: clamp(10px, 3.2vw, 13px);
+    font-size: clamp(10px, 3vw, 12px);
     font-weight: 600;
     text-transform: capitalize;
     white-space: nowrap;
@@ -1173,7 +1173,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   .home-page .home-benefits {
     position: relative;
     z-index: 2;
-    margin-top: 26px;
+    margin-top: 22px;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
@@ -1186,7 +1186,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     left: 0;
     bottom: auto;
     width: auto;
-    height: clamp(390px, 105vw, 450px);
+    height: clamp(430px, 112vw, 500px);
     margin: 0;
     pointer-events: none;
   }
@@ -1194,8 +1194,8 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(180deg, rgba(4, 14, 24, .08) 0%, rgba(4, 14, 24, .02) 25%, rgba(4, 14, 24, .02) 50%, rgba(4, 14, 24, .2) 70%, #06131f 97%),
-      linear-gradient(90deg, rgba(4, 14, 24, .38) 0%, rgba(4, 14, 24, .18) 42%, rgba(4, 14, 24, .025) 78%, transparent 100%);
+      linear-gradient(180deg, rgba(4, 14, 24, .03) 0%, rgba(4, 14, 24, 0) 30%, rgba(4, 14, 24, .02) 60%, rgba(4, 14, 24, .12) 78%, #06131f 97%),
+      linear-gradient(90deg, rgba(4, 14, 24, .3) 0%, rgba(4, 14, 24, .12) 42%, rgba(4, 14, 24, .02) 78%, transparent 100%);
     content: "";
   }
   .home-page .hero-image {
@@ -1209,7 +1209,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-page .hero-image img {
     object-position: 82% center;
-    filter: brightness(1.25) saturate(1.1);
+    filter: brightness(1.35) saturate(1.12);
   }
   .home-page .availability-card {
     position: relative;
@@ -1218,28 +1218,28 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     bottom: auto;
     left: auto;
     width: auto;
-    margin: 24px 0 0;
-    padding: 13px;
+    margin: 20px 0 0;
+    padding: 11px;
     border: 1px solid rgba(34, 197, 94, .82);
-    border-radius: 17px;
+    border-radius: 15px;
     display: grid;
-    grid-template-columns: 52px minmax(0, 1fr) 44px;
+    grid-template-columns: 46px minmax(0, 1fr) 40px;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     background: rgba(4, 28, 29, .72);
     box-shadow: 0 12px 28px rgba(0, 0, 0, .2);
   }
   .home-page .availability-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
     color: #4ade80;
     background: rgba(34, 197, 94, .16);
   }
   .home-page .availability-copy {
-    padding-left: 12px;
+    padding-left: 10px;
     border-left: 1px solid rgba(74, 222, 128, .48);
   }
   .home-page .availability-head {
@@ -1253,7 +1253,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     display: block;
     margin: 4px 0 0;
     color: #fff;
-    font-size: clamp(17px, 4.8vw, 22px);
+    font-size: clamp(16px, 4.4vw, 20px);
     font-weight: 650;
     letter-spacing: -.035em;
     white-space: nowrap;
@@ -1263,10 +1263,10 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     height: 8px;
   }
   .home-page .availability-arrow {
-    width: 44px;
-    height: 44px;
-    padding: 10px;
-    border-radius: 13px;
+    width: 40px;
+    height: 40px;
+    padding: 9px;
+    border-radius: 12px;
     display: block;
     color: #fff;
     background: #079b42;
@@ -1277,7 +1277,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .mobile-home-extras {
     display: block;
-    padding: 0 20px 28px;
+    padding: 0 18px 24px;
     color: #f8fafc;
     background: #06131f;
   }
@@ -1300,12 +1300,16 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     content: "";
   }
   .home-benefit-icon {
-    width: 48px;
-    height: 48px;
-    margin-bottom: 8px;
-    border-radius: 13px;
+    width: 42px;
+    height: 42px;
+    margin-bottom: 6px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
+  }
+  .home-benefit-icon svg {
+    width: 24px;
+    height: 24px;
   }
   .home-benefit-icon.green {
     color: #4ade80;
@@ -1321,22 +1325,22 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-benefit strong {
     color: #f8fafc;
-    font-size: clamp(11px, 3.3vw, 13px);
+    font-size: clamp(10px, 3vw, 12px);
     font-weight: 600;
     line-height: 1.25;
     white-space: nowrap;
   }
   .home-benefit > span:last-child {
-    margin-top: 4px;
+    margin-top: 3px;
     color: #cbd5e1;
     font-size: 10px;
     line-height: 1.35;
   }
   .home-room-section {
-    margin-top: 18px;
+    margin-top: 16px;
   }
   .home-room-heading {
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1345,7 +1349,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   .home-room-heading h2 {
     margin: 0;
     color: #f8fafc;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 650;
     letter-spacing: -.04em;
   }
@@ -1355,23 +1359,23 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     align-items: center;
     gap: 4px;
     color: #4ade80;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
   }
   .home-room-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
   }
   .home-room-preview {
     overflow: hidden;
     border: 1px solid #293b4a;
-    border-radius: 16px;
+    border-radius: 14px;
     display: block;
     background: #10202d;
   }
   .home-room-image {
-    height: clamp(110px, 36vw, 150px);
+    height: clamp(100px, 32vw, 130px);
     position: relative;
     overflow: hidden;
     background: #1b2b38;
@@ -1379,28 +1383,16 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   .home-room-image img {
     object-fit: cover;
   }
-  .home-room-favorite {
-    position: absolute;
-    top: 9px;
-    right: 9px;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    color: var(--navy);
-    background: rgba(255, 255, 255, .96);
-  }
   .home-room-details {
-    padding: 10px;
+    padding: 9px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
   }
   .home-room-details > strong {
     overflow: hidden;
     color: #f8fafc;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1422,15 +1414,15 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-room-price > strong {
     color: #4ade80;
-    font-size: clamp(12px, 3.7vw, 16px);
+    font-size: clamp(11px, 3.4vw, 14px);
     font-weight: 600;
     white-space: nowrap;
   }
   .home-room-price i {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    border-radius: 10px;
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    border-radius: 9px;
     display: grid;
     place-items: center;
     color: #fff;
