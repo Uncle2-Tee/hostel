@@ -1073,6 +1073,7 @@ export async function POST(request) {
 
     return NextResponse.json({ message: "Admin action completed." });
   } catch (error) {
+    console.error("Admin action failed:", error);
     if (error?.adminStatus) {
       return NextResponse.json({ error: error.message }, { status: error.adminStatus });
     }
@@ -1086,18 +1087,17 @@ export async function POST(request) {
       return NextResponse.json({ error: "This record changed at the same time. Refresh and try again." }, { status: 409 });
     }
     if (error?.code === "P1001" || error?.code === "P1002") {
-      return NextResponse.json({ error: "The database connection timed out. Refresh and try again." }, { status: 503 });
+      return NextResponse.json({ error: "We couldn't complete that action right now. Please try again shortly." }, { status: 503 });
     }
     if (error?.code === "P2021" || error?.code === "P2022") {
-      return NextResponse.json({ error: "The database schema is outdated. Deploy pending migrations and try again." }, { status: 503 });
+      return NextResponse.json({ error: "We couldn't complete that action right now. Please try again shortly." }, { status: 503 });
     }
     if (error?.code === "P2028") {
-      return NextResponse.json({ error: "The admin action timed out. Refresh and try again." }, { status: 503 });
+      return NextResponse.json({ error: "We couldn't complete that action right now. Please try again shortly." }, { status: 503 });
     }
     if (error?.code === "P2024") {
-      return NextResponse.json({ error: "The database is busy. Wait a moment and try again." }, { status: 503 });
+      return NextResponse.json({ error: "We couldn't complete that action right now. Please try again shortly." }, { status: 503 });
     }
-    console.error("Admin action failed:", error);
-    return NextResponse.json({ error: "Could not complete the admin action." }, { status: 503 });
+    return NextResponse.json({ error: "We couldn't complete that action right now. Please try again shortly." }, { status: 503 });
   }
 }

@@ -45,6 +45,8 @@ The seed command creates Golden Heights in Accra with Block A and Block B, cover
 
 Student accounts and reservations require the database. Reservations are held for 48 hours and released by the configured Vercel Cron job. Set `CRON_SECRET` for scheduled expiry.
 
+The homepage shows the count of students with a paid, active accommodation allocation. It displays initials only for students who explicitly opt in during registration or change their preference on `/student`; consent is off by default and can be withdrawn at any time.
+
 ## Administrator access
 
 The `/dashboard` route is protected by an approved organization membership with the exact role `ADMIN`. Public registration never grants administrator access. Configure the server-side `ADMIN_USERNAME` and `ADMIN_PASSWORD` values in `.env`; a successful sign-in with those credentials provisions the administrator in the first approved organization. Keep these values private and do not expose them through `NEXT_PUBLIC_*` variables.

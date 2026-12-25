@@ -13,7 +13,7 @@ function getRoomNumbers(floor) {
 export const hostels = [
   {
     id: "golden-heights",
-    name: "Golden Heights",
+    name: "Tripple Blessed Hostel",
     location: "Accra",
     city: "Accra",
     category: "Premium",

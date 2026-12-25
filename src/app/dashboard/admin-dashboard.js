@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,10 +12,8 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
-  Menu,
   Users,
   Wrench,
-  X,
 } from "lucide-react";
 
 const sections = [
@@ -97,11 +95,31 @@ function getFloorLabel(number) {
 }
 
 function DataTable({ children, headings }) {
+  function addMobileLabels(rows) {
+    return Children.map(rows, (row) => {
+      if (!isValidElement(row)) return row;
+      if (row.type === Fragment) {
+        return cloneElement(row, undefined, addMobileLabels(row.props.children));
+      }
+      if (row.type !== "tr") return row;
+
+      let columnIndex = 0;
+      const cells = Children.map(row.props.children, (cell) => {
+        if (!isValidElement(cell) || cell.type !== "td") return cell;
+        const label = headings[columnIndex];
+        columnIndex += Number(cell.props.colSpan ?? 1);
+        return cell.props.colSpan ? cell : cloneElement(cell, { "data-label": label });
+      });
+
+      return cloneElement(row, undefined, cells);
+    });
+  }
+
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">
         <thead><tr>{headings.map((heading) => <th key={heading}>{heading}</th>)}</tr></thead>
-        <tbody>{children}</tbody>
+        <tbody>{addMobileLabels(children)}</tbody>
       </table>
     </div>
   );
@@ -200,10 +218,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   const [notice, setNotice] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [signingOut, setSigningOut] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileMenuButtonRef = useRef(null);
-  const mobileMenuRef = useRef(null);
-  const mobileMenuWasOpen = useRef(false);
   const dashboardRequestSequence = useRef(0);
   const [studentEditor, setStudentEditor] = useState(null);
   const [periodEditor, setPeriodEditor] = useState(null);
@@ -221,47 +235,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       return `${startYear}/${startYear + 1} Academic Year`;
     }
   );
-
-  useEffect(() => {
-    if (!mobileMenuOpen) {
-      if (mobileMenuWasOpen.current) {
-        mobileMenuWasOpen.current = false;
-        if (window.matchMedia("(max-width: 620px)").matches) {
-          mobileMenuButtonRef.current?.focus();
-        }
-      }
-      return undefined;
-    }
-
-    mobileMenuWasOpen.current = true;
-    function closeOnEscape(event) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setMobileMenuOpen(false);
-      }
-    }
-
-    const mobileQuery = window.matchMedia("(max-width: 620px)");
-    function closeWhenDesktop(event) {
-      if (!event.matches) setMobileMenuOpen(false);
-    }
-
-    const originalOverflow = document.body.style.overflow;
-    const focusFrame = window.requestAnimationFrame(() => {
-      const activeItem = mobileMenuRef.current?.querySelector('[aria-current="page"]');
-      (activeItem ?? mobileMenuRef.current?.querySelector("button"))?.focus();
-    });
-
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", closeOnEscape);
-    mobileQuery.addEventListener("change", closeWhenDesktop);
-    return () => {
-      window.cancelAnimationFrame(focusFrame);
-      document.body.style.overflow = originalOverflow;
-      document.removeEventListener("keydown", closeOnEscape);
-      mobileQuery.removeEventListener("change", closeWhenDesktop);
-    };
-  }, [mobileMenuOpen]);
 
   const rooms = Array.isArray(data?.rooms) ? data.rooms : [];
   const roomGroups = getRoomGroups(rooms);
@@ -287,7 +260,11 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       const result = await response.json();
       if (requestSequence !== dashboardRequestSequence.current) return;
       if (!response.ok) {
-        setError(result.error || "Could not load the admin dashboard.");
+        setError(
+          response.status >= 500
+            ? "The dashboard is temporarily unavailable. Please try again shortly."
+            : result.error || "Could not load the admin dashboard."
+        );
         setErrorStatus(response.status);
         return;
       }
@@ -314,14 +291,13 @@ export default function AdminDashboard({ initialData, initialError = "", initial
     } catch (loadError) {
       if (requestSequence !== dashboardRequestSequence.current) return;
       console.error("Could not load the admin dashboard:", loadError);
-      setError("Could not load dashboard data. Check your connection and try again.");
+      setError("The dashboard is temporarily unavailable. Please try again shortly.");
     } finally {
       if (requestSequence === dashboardRequestSequence.current) setRefreshing(false);
     }
   }, [selectedPeriodId, section, loadedSections]);
 
   function selectSection(id) {
-    setMobileMenuOpen(false);
     if (section === id) return;
 
     setSection(id);
@@ -490,65 +466,21 @@ export default function AdminDashboard({ initialData, initialError = "", initial
 
   return (
     <main className="dashboard-page admin-dashboard">
-      {mobileMenuOpen && (
-        <button
-          className="admin-mobile-menu-backdrop"
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          aria-label="Close admin menu"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
       <aside className="dashboard-sidebar admin-sidebar">
         <Link href="/" className="brand">
           <span className="brand-mark"><Building2 size={20} /></span>
           <span className="brand-name">Tripple <span>Blessed Hostel</span></span>
         </Link>
         <button
-          className="admin-mobile-menu-button"
+          className="admin-mobile-header-signout"
           type="button"
-          ref={mobileMenuButtonRef}
-          aria-expanded={mobileMenuOpen}
-          aria-controls="admin-mobile-menu"
-          aria-label={`${mobileMenuOpen ? "Close" : "Open"} admin menu. Current section: ${pageTitle}`}
-          onClick={() => setMobileMenuOpen((open) => !open)}
+          onClick={signOut}
+          disabled={signingOut}
+          aria-label={signingOut ? "Signing out" : "Sign out"}
+          title={signingOut ? "Signing out" : "Sign out"}
         >
-          {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+          <LogOut size={18} aria-hidden="true" />
         </button>
-        {mobileMenuOpen && (
-          <nav
-            id="admin-mobile-menu"
-            ref={mobileMenuRef}
-            className="admin-mobile-menu"
-            aria-label="Admin dashboard menu"
-          >
-            <div className="admin-mobile-menu-heading">
-              <span>Admin sections</span>
-              <small>Choose a page</small>
-            </div>
-            {sections.map(({ id, label, icon: Icon }) => (
-              <button
-                className={section === id ? "active" : ""}
-                type="button"
-                key={id}
-                aria-current={section === id ? "page" : undefined}
-                onClick={() => selectSection(id)}
-              >
-                <span>{label}</span>
-              </button>
-            ))}
-            <button
-              className="admin-mobile-menu-signout"
-              type="button"
-              onClick={signOut}
-              disabled={signingOut}
-            >
-              <LogOut size={18} />
-              <span>{signingOut ? "Signing out…" : "Sign out"}</span>
-            </button>
-          </nav>
-        )}
         <nav className="sidebar-nav" aria-label="Admin dashboard sections">
           {sections.map(({ id, label, icon: Icon }) => (
             <button
@@ -570,7 +502,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         </button>
       </aside>
 
-      <section className="dashboard-main" inert={mobileMenuOpen}>
+      <section className="dashboard-main">
         <header className="dashboard-top">
           <div>
             <h1 className="admin-desktop-heading">
@@ -582,15 +514,6 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             <h1 className="admin-mobile-heading">{pageTitle}</h1>
           </div>
           <div className="admin-header-actions">
-            <button
-              className="admin-mobile-signout"
-              type="button"
-              onClick={signOut}
-              disabled={signingOut}
-            >
-              <LogOut size={16} aria-hidden="true" />
-              <span>{signingOut ? "Signing out…" : "Sign out"}</span>
-            </button>
             {data?.periods.length > 0 && (
               <label className="admin-period-picker">
                 <span>Accommodation period</span>
@@ -618,20 +541,26 @@ export default function AdminDashboard({ initialData, initialError = "", initial
 
         {error && (
           <div className={`admin-alert ${errorStatus === 401 || errorStatus === 403 ? "admin-alert-access" : ""}`} role="alert">
-            <strong>{errorStatus === 401 ? "Sign-in required" : errorStatus === 403 ? "Administrator access required" : "Dashboard unavailable"}</strong>
+            <strong>
+              {errorStatus === 401
+                ? "Sign-in required"
+                : errorStatus === 403
+                  ? "Administrator access required"
+                  : errorStatus >= 500
+                    ? "Temporarily unavailable"
+                    : "Dashboard unavailable"}
+            </strong>
             <p>{error}</p>
             {(errorStatus === 401 || errorStatus === 403) && (
               <Link href={errorStatus === 403 ? "/admin" : "/login?next=%2Fdashboard"}>
                 {errorStatus === 403 ? "Sign in with an administrator account" : "Go to sign in"}
               </Link>
             )}
-            {errorStatus === 503 && <p>Check the database connection or retry the action after a moment.</p>}
           </div>
         )}
-        {(notice || refreshing) && (
+        {notice && (
           <p className="admin-notice" role="status">
             {notice}
-            {refreshing && <span>{notice ? " Refreshing dashboard…" : "Refreshing dashboard…"}</span>}
           </p>
         )}
 
@@ -645,7 +574,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                   <select name="floorId" value={roomFloorId} onChange={(event) => setRoomFloorId(event.target.value)} required>
                     {(data?.roomOptions?.floors ?? []).map((floor) => (
                       <option key={floor.id} value={floor.id}>
-                        {floor.hostelName} · {floor.blockName} · {floor.number === 0 ? "Ground floor" : `Floor ${floor.number}`}
+                        Accra · {floor.blockName} · {floor.number === 0 ? "Ground floor" : `Floor ${floor.number}`}
                       </option>
                     ))}
                   </select>

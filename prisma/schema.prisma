@@ -65,24 +65,25 @@ enum MaintenanceStatus {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  email               String               @unique
-  username            String?              @unique
-  passwordHash        String
-  firstName           String
-  middleName          String?
-  lastName            String
-  phone               String?
-  status              AccountStatus        @default(ACTIVE)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-  memberships         OrganizationMember[]
-  sessions            AuthSession[]
-  passwordResetCode   PasswordResetCode?
-  student             StudentProfile?
-  bookings            Booking[]
-  maintenanceRequests MaintenanceRequest[]
-  auditLogs           AuditLog[]
+  id                    String               @id @default(cuid())
+  email                 String               @unique
+  username              String?              @unique
+  passwordHash          String
+  firstName             String
+  middleName            String?
+  lastName              String
+  phone                 String?
+  publicInitialsConsent Boolean              @default(false)
+  status                AccountStatus        @default(ACTIVE)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  memberships           OrganizationMember[]
+  sessions              AuthSession[]
+  passwordResetCode     PasswordResetCode?
+  student               StudentProfile?
+  bookings              Booking[]
+  maintenanceRequests   MaintenanceRequest[]
+  auditLogs             AuditLog[]
 }
 
 model AuthSession {

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { expireReservations } from "@/lib/reservations";
 
 function getAvailabilityErrorMessage(error) {
   const errorCode =
@@ -25,11 +24,50 @@ export async function GET() {
   }
 
   try {
-    await expireReservations();
+    const now = new Date();
     const availableRoomCount = await prisma.room.count({
       where: {
         operationalStatus: "ACTIVE",
-        bedSpaces: { some: { status: "AVAILABLE" } },
+        bedSpaces: {
+          some: {
+            OR: [
+              { status: "AVAILABLE" },
+              {
+                AND: [
+                  { status: "RESERVED" },
+                  {
+                    bookings: {
+                      some: {
+                        status: { in: ["PENDING", "RESERVED"] },
+                        expiresAt: { lte: now },
+                        payments: {
+                          none: { status: { in: ["PAID", "PARTIALLY_PAID"] } },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    bookings: {
+                      none: {
+                        OR: [
+                          { status: "CONFIRMED" },
+                          { status: "PENDING", expiresAt: { gt: now } },
+                          { status: "RESERVED", expiresAt: { gt: now } },
+                          {
+                            status: { in: ["PENDING", "RESERVED"] },
+                            payments: {
+                              some: { status: { in: ["PAID", "PARTIALLY_PAID"] } },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
       },
     });
     const response = NextResponse.json({ availableRoomCount });

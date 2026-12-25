@@ -24,11 +24,8 @@ function DashboardLoading() {
             </span>
           ))}
         </nav>
-        <div className="admin-mobile-menu-button admin-mobile-menu-button-loading" aria-hidden="true">
-          <span className="admin-mobile-current">
-            <span className="admin-skeleton admin-skeleton-nav-icon" />
-            <span>Loading dashboard</span>
-          </span>
+        <div className="admin-mobile-header-signout admin-mobile-header-signout-loading" aria-hidden="true">
+          <LogOut size={18} aria-hidden="true" />
         </div>
         <span className="admin-sign-out admin-sign-out-loading">
           <LogOut size={18} aria-hidden="true" />
@@ -68,7 +65,7 @@ async function DashboardContent() {
   if (!process.env.DATABASE_URL) {
     return (
       <AdminDashboard
-        initialError="Admin data is unavailable until the database is configured."
+        initialError="The dashboard is temporarily unavailable. Please try again shortly."
         initialErrorStatus={503}
       />
     );
@@ -80,7 +77,7 @@ async function DashboardContent() {
     admin = await getAdminContext();
   } catch (error) {
     console.error("Could not verify admin dashboard access:", error);
-    accessError = "Could not verify administrator access. Check the database configuration.";
+    accessError = "The dashboard is temporarily unavailable. Please try again shortly.";
   }
   if (accessError) {
     return <AdminDashboard initialError={accessError} initialErrorStatus={503} />;
@@ -102,7 +99,7 @@ async function DashboardContent() {
     dashboardData = await getAdminDashboardData(admin);
   } catch (error) {
     console.error("Could not load admin dashboard:", error);
-    dashboardError = "Could not load admin data. Check the database configuration and try again.";
+    dashboardError = "The dashboard is temporarily unavailable. Please try again shortly.";
   }
 
   if (dashboardError) {

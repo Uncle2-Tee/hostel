@@ -10,7 +10,10 @@ import { expireReservations } from "@/lib/reservations";
 export async function GET(request) {
   await connection();
   if (!process.env.DATABASE_URL) {
-    return NextResponse.json({ error: "Admin data is unavailable until the database is configured." }, { status: 503 });
+    return NextResponse.json(
+      { error: "The dashboard is temporarily unavailable. Please try again shortly." },
+      { status: 503 }
+    );
   }
 
   try {
@@ -47,16 +50,19 @@ export async function GET(request) {
           : null;
     if (code === "P2021" || code === "P2022") {
       return NextResponse.json(
-        { error: "The database schema is outdated. Deploy pending migrations and try again." },
+        { error: "The dashboard is temporarily unavailable. Please try again shortly." },
         { status: 503 }
       );
     }
     if (code === "P1001" || code === "P1002" || code === "P2024") {
       return NextResponse.json(
-        { error: "The database is busy or unreachable. Wait a moment and retry." },
+        { error: "The dashboard is temporarily unavailable. Please try again shortly." },
         { status: 503 }
       );
     }
-    return NextResponse.json({ error: "Could not load admin data." }, { status: 503 });
+    return NextResponse.json(
+      { error: "The dashboard is temporarily unavailable. Please try again shortly." },
+      { status: 503 }
+    );
   }
 }
