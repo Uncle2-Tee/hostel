@@ -1045,6 +1045,14 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     overflow: hidden;
     background: #06131f;
   }
+  .home-page .hero::after {
+    background: linear-gradient(
+      180deg,
+      rgba(5, 18, 33, .32) 0%,
+      rgba(5, 18, 33, .12) 45%,
+      rgba(5, 18, 33, .04) 100%
+    );
+  }
   .home-page .hero-copy {
     position: relative;
     z-index: 2;
@@ -1085,6 +1093,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     font-weight: 650;
     line-height: .98;
     letter-spacing: -.05em;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, .45);
   }
   .home-page .hero h1 em {
     color: #22c55e;
@@ -1203,6 +1212,10 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     background:
       linear-gradient(180deg, rgba(4, 14, 24, .03) 0%, rgba(4, 14, 24, 0) 30%, rgba(4, 14, 24, .02) 60%, rgba(4, 14, 24, .12) 78%, #06131f 97%),
       linear-gradient(90deg, rgba(4, 14, 24, .3) 0%, rgba(4, 14, 24, .12) 42%, rgba(4, 14, 24, .02) 78%, transparent 100%);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    -webkit-mask-image: linear-gradient(180deg, transparent 62%, #000 82%);
+    mask-image: linear-gradient(180deg, transparent 62%, #000 82%);
     content: "";
   }
   .home-page .hero-image {
@@ -1216,7 +1229,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-page .hero-image img {
     object-position: 82% center;
-    filter: brightness(1.35) saturate(1.12);
+    filter: brightness(1.25) saturate(1.12) contrast(1.06);
   }
   .home-page .availability-card {
     position: relative;
@@ -1283,10 +1296,18 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     display: none;
   }
   .mobile-home-extras {
+    position: relative;
+    z-index: 3;
     display: block;
-    padding: 0 18px 24px;
+    margin-top: -30px;
+    padding: 30px 18px 28px;
     color: #f8fafc;
-    background: #06131f;
+    background: linear-gradient(
+      180deg,
+      rgba(6, 19, 31, 0) 0,
+      rgba(6, 19, 31, .94) 30px,
+      #06131f 76px
+    );
   }
   .home-benefit {
     min-width: 0;
@@ -1344,7 +1365,7 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     line-height: 1.35;
   }
   .home-room-section {
-    margin-top: 16px;
+    margin-top: 0;
   }
   .home-room-heading {
     margin-bottom: 12px;
