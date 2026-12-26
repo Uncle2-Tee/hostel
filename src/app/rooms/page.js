@@ -37,6 +37,7 @@ function getConfiguredRoomListings(bedSpaces) {
       status: "unavailable",
       price: room.price,
       image: room.image,
+      bedSpaceId: room.id,
     };
   });
 }
@@ -126,11 +127,12 @@ function RoomCard({ room, index, availabilityPending }) {
             : `${availableSpaces} of ${capacity} ${capacity === 1 ? "spot" : "spots"} available`}
         </p>
         {room.description && <p className="room-description">{room.description}</p>}
-        <div className={`room-actions${room.status === "paid" || hasMyPaidBooking ? " room-actions-single" : ""}`}>
+        <div className={`room-actions${!availabilityPending && (room.status === "paid" || hasMyPaidBooking) ? " room-actions-single" : ""}`}>
           {availabilityPending ? (
-            <button type="button" className="reserve-button room-unavailable" disabled>
-              Checking…
-            </button>
+            <>
+              <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>
+              <Link href={`/payment/${room.bedSpaceId}`} className="pay-button">Pay</Link>
+            </>
           ) : room.status === "paid" || hasMyPaidBooking ? (
             <button type="button" className="reserve-button room-unavailable" disabled>
               Paid

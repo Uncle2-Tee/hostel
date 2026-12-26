@@ -24,14 +24,17 @@ export function LoginPageSkeleton() {
   );
 }
 
-export function BookingPageSkeleton({ loadingLabel = "Loading room details" }) {
+export function BookingPageSkeleton({
+  loadingLabel = "Loading room details",
+  actionLabel,
+}) {
   return (
     <main className="booking-page" aria-busy="true">
       <div className="booking-content">
         <span className="page-skeleton-status" role="status">{loadingLabel}</span>
         <div className="page-skeleton booking-skeleton-back" aria-hidden="true" />
-        <div className="booking-layout" aria-hidden="true">
-          <article className="booking-room-card">
+        <div className="booking-layout">
+          <article className="booking-room-card" aria-hidden="true">
             <div className="booking-room-image">
               <span className="page-skeleton booking-skeleton-image" />
             </div>
@@ -43,13 +46,20 @@ export function BookingPageSkeleton({ loadingLabel = "Loading room details" }) {
             </div>
           </article>
           <section className="booking-card booking-skeleton-form">
-            <span className="page-skeleton booking-skeleton-kicker" />
-            <span className="page-skeleton booking-skeleton-form-title" />
-            <span className="page-skeleton booking-skeleton-copy" />
-            <span className="page-skeleton booking-skeleton-field" />
-            <span className="page-skeleton booking-skeleton-field" />
-            <span className="page-skeleton booking-skeleton-submit" />
-            <span className="page-skeleton booking-skeleton-note" />
+            <div aria-hidden="true">
+              <span className="page-skeleton booking-skeleton-kicker" />
+              <span className="page-skeleton booking-skeleton-form-title" />
+              <span className="page-skeleton booking-skeleton-copy" />
+              <span className="page-skeleton booking-skeleton-field" />
+              <span className="page-skeleton booking-skeleton-field" />
+            </div>
+            {actionLabel && (
+              <button className="btn btn-primary booking-skeleton-action" type="button" disabled>
+                {actionLabel}
+              </button>
+            )}
+            {!actionLabel && <span className="page-skeleton booking-skeleton-submit" aria-hidden="true" />}
+            <span className="page-skeleton booking-skeleton-note" aria-hidden="true" />
           </section>
         </div>
       </div>

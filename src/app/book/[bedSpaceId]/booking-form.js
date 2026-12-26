@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
+import { rooms as configuredBedSpaces } from "@/data/hostels";
 import {
   fetchRoomAvailability,
   getCachedRoomAvailability,
@@ -14,6 +15,25 @@ import {
 
 const fallbackRoomImage =
   "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
+
+function getConfiguredListing(bedSpaceId) {
+  const bedSpace = configuredBedSpaces.find((item) => item.id === bedSpaceId);
+  if (!bedSpace) return null;
+
+  return {
+    room: {
+      roomNumber: bedSpace.roomNumber,
+      hostelName: "Tripple Blessed Hostel",
+      hostelLocation: "Accra",
+      image: bedSpace.image,
+    },
+    bedSpace: {
+      id: bedSpace.id,
+      code: bedSpace.bed,
+      price: bedSpace.price,
+    },
+  };
+}
 
 function formatPeriodDate(value) {
   return new Intl.DateTimeFormat("en-GH", {
@@ -24,7 +44,7 @@ function formatPeriodDate(value) {
 
 export default function BookingForm({ bedSpaceId }) {
   const router = useRouter();
-  const [listing, setListing] = useState(null);
+  const [listing, setListing] = useState(() => getConfiguredListing(bedSpaceId));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [roomNotFound, setRoomNotFound] = useState(false);
@@ -157,8 +177,8 @@ export default function BookingForm({ bedSpaceId }) {
     }
   }
 
-  if (loading) {
-    return <BookingPageSkeleton />;
+  if (loading && !listing) {
+    return <BookingPageSkeleton actionLabel="Confirm reservation" />;
   }
 
   if (!listing || loadError) {
@@ -197,7 +217,9 @@ export default function BookingForm({ bedSpaceId }) {
               <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
             </div>
             <div className="booking-room-info">
-              <span className="room-status available">Available</span>
+              <span className={`room-status ${loading ? "unavailable" : "available"}`}>
+                {loading ? "Confirming availability" : "Available"}
+              </span>
               <h1>Room {room.roomNumber} · Bed {bedSpace.code}</h1>
               <p>{room.hostelName} · {room.hostelLocation}</p>
               <strong>GHS {bedSpace.price.toLocaleString()} <span>/ semester</span></strong>
@@ -205,11 +227,9 @@ export default function BookingForm({ bedSpaceId }) {
           </article>
 
           <section className="booking-card">
-            {periodLoading ? (
-              <p className="booking-period-message" role="status">Loading current academic session…</p>
-            ) : periodLoadError ? (
+            {!periodLoading && periodLoadError ? (
               <p className="booking-period-message booking-period-error" role="alert">{periodLoadError}</p>
-            ) : currentPeriod ? (
+            ) : !periodLoading && currentPeriod ? (
               <aside className="booking-period" aria-label="Current academic session">
                 <span>Current academic session</span>
                 <strong>{currentPeriod.name}</strong>
@@ -217,11 +237,11 @@ export default function BookingForm({ bedSpaceId }) {
                   {formatPeriodDate(currentPeriod.startsAt)} – {formatPeriodDate(currentPeriod.endsAt)}
                 </p>
               </aside>
-            ) : (
+            ) : !periodLoading ? (
               <p className="booking-period-message" role="status">
                 No active academic session is currently available for reservations.
               </p>
-            )}
+            ) : null}
             {booking ? (
               <>
                 <span className="section-kicker">Reservation created</span>
@@ -266,8 +286,6 @@ export default function BookingForm({ bedSpaceId }) {
                 <button
                   className="btn btn-primary"
                   type="submit"
-                  disabled={submitting || periodLoading || !currentPeriod || Boolean(periodLoadError)}
-                  aria-busy={submitting}
                 >
                   Confirm reservation
                 </button>

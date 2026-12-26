@@ -310,6 +310,8 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
 .rooms-loading-line-short { width: 52%; }
 .booking-loading-image { width: 100%; height: 300px; border-radius: 12px 12px 0 0; }
 .booking-loading-input { width: 100%; height: 42px; margin-top: 14px; }
+.booking-skeleton-action { margin-top: 18px; }
+.booking-skeleton-action:disabled { opacity: 1; cursor: default; }
 .login-skeleton-card { display: flex; align-items: center; flex-direction: column; }
 .login-skeleton-mark { border: 0; background: transparent; box-shadow: none; }
 .login-skeleton-mark .page-skeleton { width: 92px; height: 92px; border-radius: 28px; }

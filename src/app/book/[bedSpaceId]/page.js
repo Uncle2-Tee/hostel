@@ -9,7 +9,7 @@ async function BookingRoute({ params }) {
 
 export default function BookingPage({ params }) {
   return (
-    <Suspense fallback={<BookingPageSkeleton />}>
+    <Suspense fallback={<BookingPageSkeleton actionLabel="Confirm reservation" />}>
       <BookingRoute params={params} />
     </Suspense>
   );
