@@ -39,6 +39,8 @@ npm run db:migrate
 npm run db:seed
 ```
 
+For Supabase/PgBouncer URLs with `pgbouncer=true`, Prisma defaults to five connections in local development and one outside development to limit production connection fan-out. Set `connection_limit` in the database URL to override the default. A `P1001` error means the database or pooler cannot be reached and requires checking its availability and network access.
+
 For an existing deployment, run `npm run db:migrate` to apply new migrations before enabling password recovery or student maintenance requests.
 
 The seed command creates Golden Heights in Accra with Block A and Block B, covering 49 rooms and 147 bed spaces (three per room at GHS 2,800 per bed), and a 2026/27 accommodation period. Room cards are grouped by block and floor; reserved and paid bed spaces are excluded from availability. Reseeding resets only the demo inventory and aborts if bookings or maintenance requests reference its rooms.

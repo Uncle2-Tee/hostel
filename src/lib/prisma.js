@@ -11,7 +11,10 @@ function withConnectionPoolDefaults(url) {
     const urlWithPoolSettings = new URL(url);
     if (!urlWithPoolSettings.searchParams.has("connection_limit")) {
       const defaultConnectionLimit =
-        urlWithPoolSettings.searchParams.get("pgbouncer") === "true" ? "1" : "5";
+        urlWithPoolSettings.searchParams.get("pgbouncer") === "true" &&
+        process.env.NODE_ENV !== "development"
+          ? "1"
+          : "5";
       urlWithPoolSettings.searchParams.set("connection_limit", defaultConnectionLimit);
     }
     if (!urlWithPoolSettings.searchParams.has("pool_timeout")) {
