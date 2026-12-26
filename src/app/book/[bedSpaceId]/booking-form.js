@@ -6,37 +6,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
-import { rooms as configuredBedSpaces } from "@/data/hostels";
 import {
   findRoomBedSpace,
   fetchRoomAvailability,
+  getConfiguredBedSpaceListing,
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
 } from "@/lib/room-availability";
 
 const fallbackRoomImage =
   "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
-
-function getConfiguredListing(bedSpaceId) {
-  const bedSpace = configuredBedSpaces.find((item) => item.id === bedSpaceId);
-  if (!bedSpace) return null;
-
-  return {
-    room: {
-      blockName: bedSpace.blockName,
-      floorNumber: bedSpace.floorNumber,
-      roomNumber: bedSpace.roomNumber,
-      hostelName: "Tripple Blessed Hostel",
-      hostelLocation: "Accra",
-      image: bedSpace.image,
-    },
-    bedSpace: {
-      id: bedSpace.id,
-      code: bedSpace.bed,
-      price: bedSpace.price,
-    },
-  };
-}
 
 function formatPeriodDate(value) {
   return new Intl.DateTimeFormat("en-GH", {
@@ -47,8 +26,10 @@ function formatPeriodDate(value) {
 
 export default function BookingForm({ bedSpaceId }) {
   const router = useRouter();
-  const [listing, setListing] = useState(() => getConfiguredListing(bedSpaceId));
+  const [listing, setListing] = useState(() => getConfiguredBedSpaceListing(bedSpaceId));
   const [loading, setLoading] = useState(true);
+  const [availabilityConfirmed, setAvailabilityConfirmed] = useState(false);
+  const [availabilityWarning, setAvailabilityWarning] = useState("");
   const [loadError, setLoadError] = useState("");
   const [roomNotFound, setRoomNotFound] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -99,6 +80,12 @@ export default function BookingForm({ bedSpaceId }) {
       const bedSpace = match?.bedSpace;
       setListing(room && bedSpace ? { room, bedSpace } : null);
       setRoomNotFound(!room || !bedSpace);
+      setAvailabilityConfirmed(Boolean(room && bedSpace && !availability.isStale));
+      setAvailabilityWarning(
+        availability.isStale
+          ? "Live availability could not be refreshed. It will be checked again when you reserve."
+          : ""
+      );
       if (!room || !bedSpace) {
         setLoadError("This room link may be out of date. Return to the rooms page and choose a current listing.");
       } else if (bedSpace.status !== "available") {
@@ -122,7 +109,16 @@ export default function BookingForm({ bedSpaceId }) {
         const availability = await fetchRoomAvailability();
         if (active) applyAvailability(availability);
       } catch (error) {
-        if (active) setLoadError(error.message);
+        if (active) {
+          setAvailabilityConfirmed(false);
+          if (getConfiguredBedSpaceListing(bedSpaceId)) {
+            setAvailabilityWarning(
+              "Live availability could not be checked. It will be confirmed when you reserve."
+            );
+          } else {
+            setLoadError(error.message);
+          }
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -137,8 +133,10 @@ export default function BookingForm({ bedSpaceId }) {
   function retryRoomLoad() {
     setLoading(true);
     setLoadError("");
+    setAvailabilityWarning("");
+    setAvailabilityConfirmed(false);
     setRoomNotFound(false);
-    setListing(null);
+    setListing(getConfiguredBedSpaceListing(bedSpaceId));
     setLoadAttempt((attempt) => attempt + 1);
   }
 
@@ -218,8 +216,12 @@ export default function BookingForm({ bedSpaceId }) {
               <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
             </div>
             <div className="booking-room-info">
-              <span className={`room-status ${loading ? "unavailable" : "available"}`}>
-                {loading ? "Confirming availability" : "Available"}
+              <span className={`room-status ${availabilityConfirmed ? "available" : "unavailable"}`}>
+                {availabilityConfirmed
+                  ? "Available"
+                  : loading
+                    ? "Confirming availability"
+                    : "Availability unverified"}
               </span>
               <h1>Room {room.roomNumber} · Bed {bedSpace.code}</h1>
               <p>{room.hostelName} · {room.hostelLocation}</p>
@@ -228,6 +230,9 @@ export default function BookingForm({ bedSpaceId }) {
           </article>
 
           <section className="booking-card">
+            {availabilityWarning && (
+              <p className="booking-period-message" role="status">{availabilityWarning}</p>
+            )}
             {!periodLoading && periodLoadError ? (
               <p className="booking-period-message booking-period-error" role="alert">{periodLoadError}</p>
             ) : !periodLoading && currentPeriod ? (

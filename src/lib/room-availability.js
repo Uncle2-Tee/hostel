@@ -14,6 +14,28 @@ function roomNumbersMatch(left, right) {
     Number(leftNumber) === Number(rightNumber);
 }
 
+export function getConfiguredBedSpaceListing(requestedId) {
+  const bedSpace = configuredBedSpaces.find((item) => item.id === requestedId);
+  if (!bedSpace) return null;
+
+  return {
+    room: {
+      blockName: bedSpace.blockName,
+      floorNumber: bedSpace.floorNumber,
+      roomNumber: bedSpace.roomNumber,
+      hostelName: "Tripple Blessed Hostel",
+      hostelLocation: "Accra",
+      image: bedSpace.image,
+    },
+    bedSpace: {
+      id: bedSpace.id,
+      code: bedSpace.bed,
+      price: bedSpace.price,
+      status: "available",
+    },
+  };
+}
+
 export function findRoomBedSpace(availableRooms, requestedId) {
   const exactRoom = availableRooms.find((room) =>
     room.bedSpaces?.some((bedSpace) => bedSpace.id === requestedId)

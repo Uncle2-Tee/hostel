@@ -10,6 +10,7 @@ import { DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/payment-constants";
 import {
   findRoomBedSpace,
   fetchRoomAvailability,
+  getConfiguredBedSpaceListing,
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
 } from "@/lib/room-availability";
@@ -31,8 +32,10 @@ function isValidPaymentEmail(value) {
 
 export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const router = useRouter();
-  const [listing, setListing] = useState(null);
+  const [listing, setListing] = useState(() => getConfiguredBedSpaceListing(bedSpaceId));
   const [loading, setLoading] = useState(true);
+  const [availabilityConfirmed, setAvailabilityConfirmed] = useState(false);
+  const [availabilityWarning, setAvailabilityWarning] = useState("");
   const [loadError, setLoadError] = useState("");
   const [roomNotFound, setRoomNotFound] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -48,7 +51,8 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     (Boolean(activeBookingReference) && bedSpace?.status === "reserved") ||
     room?.myReservedBedSpaceId === bedSpace?.id;
   const hasActiveBooking = hasMyReservation || hasMyPaymentHold;
-  const directPayment = bedSpace?.status === "available" && !hasActiveBooking;
+  const directPayment =
+    bedSpace?.status === "available" && !hasActiveBooking && !activeBookingReference;
   const isDirectCheckout = directPayment || hasMyPaymentHold;
 
   useEffect(() => {
@@ -60,6 +64,12 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
       const bedSpace = match?.bedSpace;
       setListing(room && bedSpace ? { room, bedSpace } : null);
       setRoomNotFound(!room || !bedSpace);
+      setAvailabilityConfirmed(Boolean(room && bedSpace && !availability.isStale));
+      setAvailabilityWarning(
+        availability.isStale
+          ? "Live availability could not be refreshed. It will be checked again before payment."
+          : ""
+      );
       if (!room || !bedSpace) {
         setLoadError("This bed space could not be found.");
       } else if (
@@ -89,7 +99,16 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         const availability = await fetchRoomAvailability();
         if (active) applyAvailability(availability);
       } catch (error) {
-        if (active) setLoadError(error.message);
+        if (active) {
+          setAvailabilityConfirmed(false);
+          if (getConfiguredBedSpaceListing(bedSpaceId)) {
+            setAvailabilityWarning(
+              "Live availability could not be checked. It will be confirmed before payment."
+            );
+          } else {
+            setLoadError(error.message);
+          }
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -104,8 +123,10 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   function retryRoomLoad() {
     setLoading(true);
     setLoadError("");
+    setAvailabilityWarning("");
+    setAvailabilityConfirmed(false);
     setRoomNotFound(false);
-    setListing(null);
+    setListing(getConfiguredBedSpaceListing(bedSpaceId));
     setLoadAttempt((attempt) => attempt + 1);
   }
 
@@ -239,7 +260,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     </label>
   );
 
-  if (loading) {
+  if (loading && !listing) {
     return <BookingPageSkeleton loadingLabel="Loading payment details" />;
   }
 
@@ -277,8 +298,10 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
               <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 700px) 100vw, 300px" loading="eager" />
             </div>
             <div className="booking-room-info">
-              <span className={`room-status ${bedSpace.status}`}>
-                {hasMyPaymentHold
+              <span className={`room-status ${availabilityConfirmed ? bedSpace.status : "unavailable"}`}>
+                {!availabilityConfirmed
+                  ? loading ? "Confirming availability" : "Availability unverified"
+                  : hasMyPaymentHold
                   ? "Payment hold active"
                   : hasMyReservation
                     ? "Reserved for you"
@@ -291,6 +314,9 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
           </article>
 
           <section className="booking-card">
+            {availabilityWarning && (
+              <p className="booking-period-message" role="status">{availabilityWarning}</p>
+            )}
             {directPayment ? (
               <>
                 <span className="section-kicker">Secure checkout</span>
