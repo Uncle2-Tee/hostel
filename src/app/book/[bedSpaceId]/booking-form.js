@@ -8,6 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
 import { rooms as configuredBedSpaces } from "@/data/hostels";
 import {
+  findRoomBedSpace,
   fetchRoomAvailability,
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
@@ -22,6 +23,8 @@ function getConfiguredListing(bedSpaceId) {
 
   return {
     room: {
+      blockName: bedSpace.blockName,
+      floorNumber: bedSpace.floorNumber,
       roomNumber: bedSpace.roomNumber,
       hostelName: "Tripple Blessed Hostel",
       hostelLocation: "Accra",
@@ -91,11 +94,9 @@ export default function BookingForm({ bedSpaceId }) {
     let active = true;
 
     function applyAvailability(availability) {
-      const rooms = availability.rooms;
-      const room = rooms.find((item) =>
-        item.bedSpaces?.some((bedSpace) => bedSpace.id === bedSpaceId)
-      );
-      const bedSpace = room?.bedSpaces.find((item) => item.id === bedSpaceId);
+      const match = findRoomBedSpace(availability.rooms, bedSpaceId);
+      const room = match?.room;
+      const bedSpace = match?.bedSpace;
       setListing(room && bedSpace ? { room, bedSpace } : null);
       setRoomNotFound(!room || !bedSpace);
       if (!room || !bedSpace) {
@@ -158,7 +159,7 @@ export default function BookingForm({ bedSpaceId }) {
           "Idempotency-Key": key,
         },
         body: JSON.stringify({
-          bedSpaceId,
+          bedSpaceId: listing.bedSpace.id,
           name: form.get("name"),
           phone: form.get("phone"),
         }),
@@ -250,7 +251,7 @@ export default function BookingForm({ bedSpaceId }) {
                 <p>Reserved until {new Date(booking.expiresAt).toLocaleString()}.</p>
                 <p>You can pay securely now or before the reservation expires.</p>
                 <Link
-                  href={`/payment/${bedSpaceId}?bookingReference=${encodeURIComponent(booking.reference)}`}
+                  href={`/payment/${bedSpace.id}?bookingReference=${encodeURIComponent(booking.reference)}`}
                   className="btn btn-primary"
                 >
                   Pay now with Paystack

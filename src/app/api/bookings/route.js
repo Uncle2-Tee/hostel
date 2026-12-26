@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser, isSameOrigin } from "@/lib/auth";
+import { resolveBedSpaceId } from "@/lib/bed-space";
 import { createBookingReference } from "@/lib/booking-reference";
 import { prisma } from "@/lib/prisma";
 
@@ -60,6 +61,7 @@ export async function POST(request) {
   }
 
   try {
+    const resolvedBedSpaceId = await resolveBedSpaceId(prisma, bedSpaceId);
     const existing = await prisma.booking.findUnique({
       where: { studentId_idempotencyKey: { studentId: user.id, idempotencyKey } },
       select: { reference: true, status: true, expiresAt: true },
@@ -77,7 +79,7 @@ export async function POST(request) {
           SELECT bed."id"
           FROM "BedSpace" bed
           JOIN locked_user ON TRUE
-          WHERE bed."id" = ${bedSpaceId}
+          WHERE bed."id" = ${resolvedBedSpaceId}
           FOR UPDATE OF bed
         `;
         if (lockedBedSpaces.length === 0) {
@@ -91,7 +93,7 @@ export async function POST(request) {
         if (duplicate) return duplicate;
 
         const bedSpace = await transaction.bedSpace.findUnique({
-          where: { id: bedSpaceId },
+          where: { id: resolvedBedSpaceId },
           relationLoadStrategy: "join",
           select: {
             status: true,
@@ -117,7 +119,7 @@ export async function POST(request) {
 
         const expiredBookings = await transaction.booking.updateMany({
           where: {
-            bedSpaceId,
+            bedSpaceId: resolvedBedSpaceId,
             status: { in: ["PENDING", "RESERVED"] },
             expiresAt: { lte: now },
             payments: { none: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
@@ -127,7 +129,7 @@ export async function POST(request) {
 
         const activeBooking = await transaction.booking.findFirst({
           where: {
-            bedSpaceId,
+            bedSpaceId: resolvedBedSpaceId,
             OR: [
               { status: "CONFIRMED" },
               { status: "PENDING", expiresAt: { gt: now } },
@@ -147,7 +149,7 @@ export async function POST(request) {
           bedSpace.status === "RESERVED";
         if (releasedExpiredReservation) {
           await transaction.bedSpace.update({
-            where: { id: bedSpaceId },
+            where: { id: resolvedBedSpaceId },
             data: { status: "AVAILABLE" },
           });
         }
@@ -213,7 +215,7 @@ export async function POST(request) {
             reference: await createBookingReference(transaction, firstName, lastName),
             organizationId: bedSpace.room.floor.block.hostel.organizationId,
             studentId: user.id,
-            bedSpaceId,
+            bedSpaceId: resolvedBedSpaceId,
             accommodationPeriodId: currentPeriod.id,
             status: "RESERVED",
             amountMinor: bedSpace.pricePaisa,
@@ -224,7 +226,7 @@ export async function POST(request) {
           select: { reference: true, status: true, expiresAt: true },
         });
         await transaction.bedSpace.update({
-          where: { id: bedSpaceId },
+          where: { id: resolvedBedSpaceId },
           data: { status: "RESERVED" },
         });
         return created;

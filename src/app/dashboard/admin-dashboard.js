@@ -467,10 +467,10 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   return (
     <main className="dashboard-page admin-dashboard">
       <aside className="dashboard-sidebar admin-sidebar">
-        <Link href="/" className="brand">
+      <div className="brand">
           <span className="brand-mark"><Building2 size={20} /></span>
           <span className="brand-name">Tripple <span>Blessed Hostel</span></span>
-        </Link>
+      </div>
         <button
           className="admin-mobile-header-signout"
           type="button"

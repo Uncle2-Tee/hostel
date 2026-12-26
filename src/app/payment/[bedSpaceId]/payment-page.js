@@ -8,6 +8,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
 import { DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/payment-constants";
 import {
+  findRoomBedSpace,
   fetchRoomAvailability,
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
@@ -42,10 +43,10 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   const [activePaymentReference, setActivePaymentReference] = useState("");
   const room = listing?.room;
   const bedSpace = listing?.bedSpace;
-  const hasMyPaymentHold = room?.myPendingPaymentBedSpaceId === bedSpaceId;
+  const hasMyPaymentHold = room?.myPendingPaymentBedSpaceId === bedSpace?.id;
   const hasMyReservation =
     (Boolean(activeBookingReference) && bedSpace?.status === "reserved") ||
-    room?.myReservedBedSpaceId === bedSpaceId;
+    room?.myReservedBedSpaceId === bedSpace?.id;
   const hasActiveBooking = hasMyReservation || hasMyPaymentHold;
   const directPayment = bedSpace?.status === "available" && !hasActiveBooking;
   const isDirectCheckout = directPayment || hasMyPaymentHold;
@@ -54,11 +55,9 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     let active = true;
 
     function applyAvailability(availability) {
-      const rooms = availability.rooms;
-      const room = rooms.find((item) =>
-        item.bedSpaces?.some((bedSpace) => bedSpace.id === bedSpaceId)
-      );
-      const bedSpace = room?.bedSpaces.find((item) => item.id === bedSpaceId);
+      const match = findRoomBedSpace(availability.rooms, bedSpaceId);
+      const room = match?.room;
+      const bedSpace = match?.bedSpace;
       setListing(room && bedSpace ? { room, bedSpace } : null);
       setRoomNotFound(!room || !bedSpace);
       if (!room || !bedSpace) {
@@ -129,7 +128,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
           ...(activeBookingReference && !directPayment
             ? { bookingReference: activeBookingReference }
             : {
-                bedSpaceId,
+                bedSpaceId: bedSpace.id,
                 ...(directPayment ? { paymentMode: "direct" } : {}),
               }),
         }),
@@ -305,7 +304,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
                   {submitting ? "Opening Paystack checkout…" : `Pay now · GHS ${bedSpace.price.toLocaleString()}`}
                 </button>
                 <p className="booking-note">Prefer to pay later? Reserve this bed for 48 hours instead.</p>
-                <Link href={`/book/${bedSpaceId}`} className="btn btn-ghost">Reserve for 48 hours</Link>
+                <Link href={`/book/${bedSpace.id}`} className="btn btn-ghost">Reserve for 48 hours</Link>
               </>
             ) : reservationNotOwned ? (
               <>

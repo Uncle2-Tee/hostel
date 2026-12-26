@@ -1,7 +1,43 @@
+import { rooms as configuredBedSpaces } from "@/data/hostels";
+
 const roomAvailabilityCacheKey = "hostelsync-room-availability";
 const roomAvailabilityCacheMaxAge = 15 * 60 * 1000;
 const roomAvailabilityFreshFor = 10 * 1000;
 let roomAvailabilityRequest;
+
+function roomNumbersMatch(left, right) {
+  const leftNumber = String(left).trim();
+  const rightNumber = String(right).trim();
+  if (leftNumber === rightNumber) return true;
+  return /^\d+$/.test(leftNumber) &&
+    /^\d+$/.test(rightNumber) &&
+    Number(leftNumber) === Number(rightNumber);
+}
+
+export function findRoomBedSpace(availableRooms, requestedId) {
+  const exactRoom = availableRooms.find((room) =>
+    room.bedSpaces?.some((bedSpace) => bedSpace.id === requestedId)
+  );
+  if (exactRoom) {
+    return {
+      room: exactRoom,
+      bedSpace: exactRoom.bedSpaces.find((item) => item.id === requestedId),
+    };
+  }
+
+  const configuredBedSpace = configuredBedSpaces.find((item) => item.id === requestedId);
+  if (!configuredBedSpace) return null;
+
+  const room = availableRooms.find((item) =>
+    item.blockName === configuredBedSpace.blockName &&
+    item.floorNumber === configuredBedSpace.floorNumber &&
+    roomNumbersMatch(item.roomNumber, configuredBedSpace.roomNumber)
+  );
+  const bedSpace = room?.bedSpaces?.find(
+    (item) => item.code.toLowerCase() === configuredBedSpace.bed.toLowerCase()
+  );
+  return room && bedSpace ? { room, bedSpace } : null;
+}
 
 export function rememberRoomAvailability(rooms) {
   try {

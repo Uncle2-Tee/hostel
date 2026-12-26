@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser, isSameOrigin } from "@/lib/auth";
+import { resolveBedSpaceId } from "@/lib/bed-space";
 import { createBookingReference } from "@/lib/booking-reference";
 import { prisma } from "@/lib/prisma";
 import { DIRECT_CHECKOUT_HOLD_MS, DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/payment-constants";
@@ -246,19 +247,27 @@ export async function POST(request) {
   let bookingStatus;
   let holdExpiresAt;
   try {
+    const resolvedBedSpaceId = typeof bedSpaceId === "string"
+      ? await resolveBedSpaceId(prisma, bedSpaceId)
+      : bedSpaceId;
     const setup = await prisma.$transaction(
       async (transaction) => {
         let bookingId;
-        let bookingBedSpaceId = bedSpaceId;
+        let bookingBedSpaceId = resolvedBedSpaceId;
         if (isDirectPayment) {
-          bookingId = await findOrCreateDirectBooking(transaction, user.id, bedSpaceId, new Date());
+          bookingId = await findOrCreateDirectBooking(
+            transaction,
+            user.id,
+            resolvedBedSpaceId,
+            new Date()
+          );
         } else {
           const existingBooking = await transaction.booking.findFirst({
             where: hasBookingReference
               ? { reference: bookingReference, studentId: user.id }
               : {
                   studentId: user.id,
-                  bedSpaceId,
+                  bedSpaceId: resolvedBedSpaceId,
                   OR: [
                     {
                       status: { in: ["PENDING", "RESERVED"] },
@@ -267,7 +276,7 @@ export async function POST(request) {
                     {
                       status: "CONFIRMED",
                       allocation: {
-                        is: { status: "ACTIVE", bedSpaceId },
+                        is: { status: "ACTIVE", bedSpaceId: resolvedBedSpaceId },
                       },
                     },
                   ],
@@ -335,7 +344,8 @@ export async function POST(request) {
             !hasActiveConfirmedAllocation) ||
           (!hasActiveTimedReservation && !hasActiveConfirmedAllocation) ||
           booking.bedSpace.status !== "RESERVED" ||
-          (typeof bedSpaceId === "string" && booking.bedSpace.id !== bedSpaceId)
+          (typeof bedSpaceId === "string" &&
+            booking.bedSpace.id !== resolvedBedSpaceId)
         ) {
           throw paymentError("This reservation or payment hold is no longer active.");
         }
