@@ -910,16 +910,17 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     background: #06131f;
   }
   .home-page .site-header {
-    position: absolute;
+    position: fixed;
     top: 0;
     right: 0;
     left: 0;
     z-index: 60;
     height: 72px;
     padding: 0 20px;
-    border-bottom: 0;
+    border-bottom: 1px solid rgba(203, 213, 225, .12);
     color: #fff;
-    background: transparent;
+    background: rgba(6, 19, 31, .84);
+    backdrop-filter: blur(14px);
   }
   .home-page .site-header .brand {
     max-width: calc(100% - 54px);
