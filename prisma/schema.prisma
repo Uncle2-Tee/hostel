@@ -1,5 +1,7 @@
+
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -108,12 +110,12 @@ model PasswordResetCode {
 }
 
 model Organization {
-  id        String               @id @default(cuid())
+  id        String             @id @default(cuid())
   name      String
-  code      String               @unique
-  status    OrganizationStatus   @default(PENDING)
-  createdAt DateTime             @default(now())
-  updatedAt DateTime             @updatedAt
+  code      String             @unique
+  status    OrganizationStatus @default(PENDING)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
   members   OrganizationMember[]
   hostels   Hostel[]
 }
