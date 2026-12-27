@@ -1061,13 +1061,6 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
     display: block;
   }
   .home-page .hero-verification {
-    color: #f8fafc;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0;
-    line-height: 1.2;
-  }
-  .home-page .hero-verification::before {
     display: none;
   }
   .home-page .hero-verification span {
@@ -1148,8 +1141,23 @@ button[aria-busy="true"]::after { content: ""; display: inline-block; flex: 0 0 
   }
   .home-page .hero-actions-mobile {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 12px 0 0;
-    padding: 0 18px;
+    padding: 0;
+  }
+  .home-page .hero-actions-mobile .btn {
+    height: 52px;
+    padding: 0 16px;
+    border-radius: 14px;
+    gap: 9px;
+    font-size: 14px;
+    text-transform: none;
+  }
+  .home-page .hero-actions-mobile .btn-primary {
+    box-shadow: 0 8px 22px rgba(5, 150, 65, .34);
+  }
+  .home-page .hero-actions-mobile .btn-ghost {
+    background: rgba(4, 16, 27, .3);
   }
   .home-page .hero-actions .btn {
     width: 100%;

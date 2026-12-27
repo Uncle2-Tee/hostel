@@ -3,6 +3,7 @@ import { rooms as configuredBedSpaces } from "@/data/hostels";
 const roomAvailabilityCacheKey = "hostelsync-room-availability";
 const roomAvailabilityCacheMaxAge = 15 * 60 * 1000;
 const roomAvailabilityFreshFor = 10 * 1000;
+const roomAvailabilityTimeoutMs = 10000;
 let roomAvailabilityRequest;
 
 function roomNumbersMatch(left, right) {
@@ -107,11 +108,25 @@ async function requestRoomAvailability() {
   let lastError;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      roomAvailabilityTimeoutMs
+    );
     try {
-      const response = await fetch("/api/rooms", { cache: "no-store" });
+      const response = await fetch("/api/rooms", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error || "Could not load live room availability.");
+        const error = new Error(result.error || "Could not load live room availability.");
+        if (attempt < 1 && response.status >= 500) {
+          lastError = error;
+          await waitBeforeRetry(attempt, 500);
+          continue;
+        }
+        throw error;
       }
       if (!Array.isArray(result.rooms)) {
         throw new Error("The room availability response was invalid.");
@@ -121,11 +136,16 @@ async function requestRoomAvailability() {
       return { rooms: result.rooms, isStale: false };
     } catch (error) {
       lastError = error;
-      if (attempt < 1 && error instanceof TypeError) {
+      if (
+        attempt < 1 &&
+        (error instanceof TypeError || error?.name === "AbortError")
+      ) {
         await waitBeforeRetry(attempt);
         continue;
       }
       break;
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }
 

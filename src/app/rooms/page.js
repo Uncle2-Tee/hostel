@@ -72,8 +72,9 @@ function getFloorLabel(number) {
   return `Floor ${number}`;
 }
 
-function RoomCard({ room, index, availabilityPending }) {
+function RoomCard({ room, index, availabilityPending, availabilityUnavailable }) {
   const hostelName = room.hostelName ?? "Tripple Blessed Hostel";
+  const availabilityUnverified = availabilityPending || availabilityUnavailable;
   const image =
     typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
   const hasMyReservation = Boolean(room.myReservedBedSpaceId);
@@ -90,8 +91,10 @@ function RoomCard({ room, index, availabilityPending }) {
     room.myPendingPaymentBedSpaceId ??
     (room.status === "available" ? room.bedSpaceId : null);
   const statusLabel =
-    availabilityPending
-      ? "Checking availability"
+    availabilityUnverified
+      ? availabilityPending
+        ? "Checking availability"
+        : "Availability temporarily unavailable"
       : hasMyPaidBooking
       ? "Paid for you"
       : hasMyPaymentHold
@@ -122,13 +125,15 @@ function RoomCard({ room, index, availabilityPending }) {
           <strong className="room-card-price">GHS {room.price.toLocaleString()}</strong>
         </div>
         <p className="room-availability">
-          {availabilityPending
-            ? "Confirming current availability…"
+          {availabilityUnverified
+            ? availabilityPending
+              ? "Confirming current availability…"
+              : "Live availability could not be loaded."
             : `${availableSpaces} of ${capacity} ${capacity === 1 ? "spot" : "spots"} available`}
         </p>
         {room.description && <p className="room-description">{room.description}</p>}
-        <div className={`room-actions${!availabilityPending && (room.status === "paid" || hasMyPaidBooking) ? " room-actions-single" : ""}`}>
-          {availabilityPending ? (
+        <div className={`room-actions${!availabilityUnverified && (room.status === "paid" || hasMyPaidBooking) ? " room-actions-single" : ""}`}>
+          {availabilityUnverified ? (
             <>
               <Link href={`/book/${room.bedSpaceId}`} className="reserve-button">Reserve</Link>
               <Link href={`/payment/${room.bedSpaceId}`} className="pay-button">Pay</Link>
@@ -275,7 +280,8 @@ export default function RoomsPage() {
     };
   }, []);
 
-  const hasFreshAvailability = liveRooms !== null && !availabilityIsStale;
+  const availabilityPending = liveRooms === null && !availabilityLoadFailed;
+  const availabilityUnavailable = liveRooms === null && availabilityLoadFailed;
   const roomList = liveRooms ?? getConfiguredRoomListings(configuredBedSpaces);
   const roomGroups = getRoomGroups(roomList);
 
@@ -290,7 +296,9 @@ export default function RoomsPage() {
         </header>
         {availabilityLoadFailed && (
           <p className="room-count" role="status">
-            Room availability is temporarily delayed. Checking again automatically.
+            {liveRooms
+              ? "Showing recently loaded availability. Checking for live updates."
+              : "Room availability is temporarily unavailable. You can still open a room; availability will be checked before booking or payment."}
           </p>
         )}
         <div className="room-block-list">
@@ -317,7 +325,8 @@ export default function RoomsPage() {
                         key={room.id}
                         room={room}
                         index={index}
-                        availabilityPending={!hasFreshAvailability}
+                        availabilityPending={availabilityPending}
+                        availabilityUnavailable={availabilityUnavailable}
                       />
                     ))}
                   </div>
