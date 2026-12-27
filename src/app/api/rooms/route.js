@@ -87,7 +87,6 @@ export async function GET() {
     const [user, rooms] = await Promise.all([
       getAuthenticatedUser(),
       prisma.room.findMany({
-        relationLoadStrategy: "join",
         where: {
           operationalStatus: "ACTIVE",
           bedSpaces: { some: {} },

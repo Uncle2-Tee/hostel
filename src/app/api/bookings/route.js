@@ -94,7 +94,6 @@ export async function POST(request) {
 
         const bedSpace = await transaction.bedSpace.findUnique({
           where: { id: resolvedBedSpaceId },
-          relationLoadStrategy: "join",
           select: {
             status: true,
             pricePaisa: true,
