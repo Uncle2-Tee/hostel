@@ -1074,7 +1074,7 @@ body:has(.booking-page) .footer { display: none; }
     display: none;
   }
   .home-page .hero-description-mobile {
-    display: block;
+    display: none;
   }
   .home-page .hero h1 {
     position: relative;
