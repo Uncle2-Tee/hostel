@@ -309,7 +309,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
               </span>
               <h1>Room {room.roomNumber} · Bed {bedSpace.code}</h1>
               <p>{room.hostelName} · {room.hostelLocation}</p>
-              <strong>GHS {bedSpace.price.toLocaleString()} <span>/ semester</span></strong>
+              <strong>GHS {bedSpace.price.toLocaleString()}</strong>
             </div>
           </article>
 
