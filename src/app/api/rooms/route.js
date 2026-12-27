@@ -34,10 +34,17 @@ function isCurrentUserBooking(booking, userId, now) {
 }
 
 function getLiveBedSpaceStatus(bedSpace, now) {
+  const hasActiveBooking = bedSpace.bookings.some((booking) =>
+    isActiveBooking(booking, now)
+  );
+  if (bedSpace.status === "PAID" && !hasActiveBooking) {
+    return "AVAILABLE";
+  }
+
   if (
     bedSpace.status === "RESERVED" &&
     bedSpace.bookings.some((booking) => isExpiredUnpaidBooking(booking, now)) &&
-    !bedSpace.bookings.some((booking) => isActiveBooking(booking, now))
+    !hasActiveBooking
   ) {
     return "AVAILABLE";
   }

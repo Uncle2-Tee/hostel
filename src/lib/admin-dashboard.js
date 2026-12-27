@@ -298,6 +298,7 @@ async function getAssignableBedSpaces(organizationId) {
 
 async function getDashboardCounts(organizationId, requestedPeriodId) {
   const requestedPeriodParameter = requestedPeriodId ?? null;
+  const now = new Date();
   const [counts] = await prisma.$queryRaw`
     WITH selected_period AS (
       SELECT (
@@ -322,17 +323,66 @@ async function getDashboardCounts(organizationId, requestedPeriodId) {
       INNER JOIN "Hostel" h ON h."id" = bl."hostelId"
       WHERE h."organizationId" = ${organizationId}
     ),
+    active_bed_spaces AS (
+      SELECT DISTINCT b."bedSpaceId"
+      FROM "Booking" b
+      WHERE b."organizationId" = ${organizationId}
+        AND (
+          b."status" = 'CONFIRMED'
+          OR (
+            b."status" IN ('PENDING', 'RESERVED')
+            AND b."expiresAt" > ${now}
+          )
+          OR (
+            b."status" IN ('PENDING', 'RESERVED')
+            AND EXISTS (
+              SELECT 1
+              FROM "Payment" p
+              WHERE p."bookingId" = b."id"
+                AND p."status" IN ('PAID', 'PARTIALLY_PAID')
+            )
+          )
+        )
+    ),
+    paid_bed_spaces AS (
+      SELECT DISTINCT b."bedSpaceId"
+      FROM "Booking" b
+      INNER JOIN "Allocation" a
+        ON a."bookingId" = b."id"
+        AND a."bedSpaceId" = b."bedSpaceId"
+        AND a."status" = 'ACTIVE'
+      WHERE b."organizationId" = ${organizationId}
+        AND b."status" = 'CONFIRMED'
+        AND EXISTS (
+          SELECT 1
+          FROM "Payment" p
+          WHERE p."bookingId" = b."id"
+            AND p."status" = 'PAID'
+        )
+    ),
     room_counts AS (
       SELECT COUNT(*)::int AS "rooms", COALESCE(SUM("capacity"), 0)::int AS "capacity"
       FROM organization_rooms
     ),
     bed_space_counts AS (
       SELECT
-        COUNT(*) FILTER (WHERE bs."status" = 'AVAILABLE')::int AS "availableSpaces",
-        COUNT(*) FILTER (WHERE bs."status" = 'RESERVED')::int AS "reservedSpaces",
-        COUNT(*) FILTER (WHERE bs."status" = 'PAID')::int AS "paidSpaces"
+        COUNT(*) FILTER (
+          WHERE bs."status" IN ('AVAILABLE', 'RESERVED', 'PAID')
+            AND active."bedSpaceId" IS NULL
+        )::int AS "availableSpaces",
+        COUNT(*) FILTER (
+          WHERE bs."status" IN ('AVAILABLE', 'RESERVED', 'PAID')
+            AND active."bedSpaceId" IS NOT NULL
+            AND paid."bedSpaceId" IS NULL
+        )::int AS "reservedSpaces",
+        COUNT(*) FILTER (
+          WHERE bs."status" IN ('AVAILABLE', 'RESERVED', 'PAID')
+            AND paid."bedSpaceId" IS NOT NULL
+        )::int AS "paidSpaces"
       FROM "BedSpace" bs
       INNER JOIN organization_rooms r ON r."id" = bs."roomId"
+      LEFT JOIN active_bed_spaces active ON active."bedSpaceId" = bs."id"
+      LEFT JOIN paid_bed_spaces paid ON paid."bedSpaceId" = bs."id"
     )
     SELECT
       (SELECT "rooms" FROM room_counts) AS "rooms",

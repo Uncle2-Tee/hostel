@@ -33,6 +33,24 @@ export async function GET() {
             OR: [
               { status: "AVAILABLE" },
               {
+                status: "PAID",
+                bookings: {
+                  none: {
+                    OR: [
+                      { status: "CONFIRMED" },
+                      {
+                        status: { in: ["PENDING", "RESERVED"] },
+                        expiresAt: { gt: now },
+                      },
+                      {
+                        status: { in: ["PENDING", "RESERVED"] },
+                        payments: { some: { status: { in: ["PAID", "PARTIALLY_PAID"] } } },
+                      },
+                    ],
+                  },
+                },
+              },
+              {
                 AND: [
                   { status: "RESERVED" },
                   {

@@ -147,7 +147,11 @@ export async function POST(request) {
           expiredBookings.count > 0 &&
           !activeBooking &&
           bedSpace.status === "RESERVED";
-        if (releasedExpiredReservation) {
+        const releasedStalePaidSpace =
+          !activeBooking && bedSpace.status === "PAID";
+        const releasedUnavailableBedSpace =
+          releasedExpiredReservation || releasedStalePaidSpace;
+        if (releasedUnavailableBedSpace) {
           await transaction.bedSpace.update({
             where: { id: resolvedBedSpaceId },
             data: { status: "AVAILABLE" },
@@ -156,7 +160,7 @@ export async function POST(request) {
 
         if (
           activeBooking ||
-          (bedSpace.status !== "AVAILABLE" && !releasedExpiredReservation)
+          (bedSpace.status !== "AVAILABLE" && !releasedUnavailableBedSpace)
         ) {
           throw Object.assign(
             new Error("This room is no longer available. Choose another available room."),

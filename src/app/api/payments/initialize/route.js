@@ -112,7 +112,7 @@ async function findOrCreateDirectBooking(transaction, userId, bedSpaceId, now) {
     throw paymentError("This bed space is no longer available. Choose another room.");
   }
 
-  if (bedSpace.status === "RESERVED") {
+  if (["RESERVED", "PAID"].includes(bedSpace.status)) {
     await transaction.bedSpace.update({
       where: { id: bedSpaceId },
       data: { status: "AVAILABLE" },
