@@ -114,7 +114,7 @@ export default function Home() {
           <div className="hero-actions hero-actions-mobile">
             <Link href="/rooms" className="btn btn-primary">
               <BedDouble className="hero-cta-icon" size={22} aria-hidden="true" />
-              <span>Browse available rooms</span>
+              <span>Browse rooms</span>
               <ArrowRight size={19} aria-hidden="true" />
             </Link>
             <Link href="/how-it-works" className="btn btn-ghost">
