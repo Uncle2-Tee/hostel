@@ -11,7 +11,6 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed"
   },
-  "prisma": {},
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@paystack/inline-js": "^2.28.4",
