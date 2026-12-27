@@ -7,4 +7,7 @@ export default defineConfig({
     path: "prisma/migrations",
     seed: "node prisma/seed.cjs",
   },
+  datasource: {
+    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
+  },
 });

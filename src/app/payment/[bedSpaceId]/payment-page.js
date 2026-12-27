@@ -89,7 +89,10 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
     if (hasUsableCachedAvailability) {
       Promise.resolve().then(() => {
         if (!active) return;
-        applyAvailability(cachedAvailability);
+        applyAvailability({
+          ...cachedAvailability,
+          isStale: shouldRefreshRoomAvailability(cachedAvailability),
+        });
         setLoading(false);
       });
     }

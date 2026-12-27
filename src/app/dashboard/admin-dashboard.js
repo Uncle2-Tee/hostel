@@ -52,6 +52,22 @@ const reservationExpiry = (value) =>
       }).format(new Date(value))}`
     : "";
 
+async function readJsonResponse(response, operation) {
+  const responseBody = await response.text();
+  if (!responseBody.trim()) {
+    throw new Error(`${operation} returned an empty response (HTTP ${response.status}).`);
+  }
+
+  try {
+    return JSON.parse(responseBody);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error(`${operation} returned invalid JSON (HTTP ${response.status}).`);
+    }
+    throw error;
+  }
+}
+
 function statusLabel(status) {
   return status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -257,7 +273,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
       }
       const query = `?${params.toString()}`;
       const response = await fetch(`/api/admin/overview${query}`, { cache: "default" });
-      const result = await response.json();
+      const result = await readJsonResponse(response, "Dashboard request");
       if (requestSequence !== dashboardRequestSequence.current) return;
       if (!response.ok) {
         setError(
@@ -326,7 +342,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(action),
       });
-      const result = await response.json();
+      const result = await readJsonResponse(response, "Admin action");
       if (!response.ok) {
         const actionError = new Error(result.error || "The admin action could not be completed.");
         actionError.status = response.status;
@@ -407,7 +423,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
         method: "POST",
         body: new FormData(form),
       });
-      const result = await response.json();
+      const result = await readJsonResponse(response, "Room photo upload");
       if (!response.ok) throw new Error(result.error || "Could not upload the room photo.");
       form.reset();
       setNotice(result.message);
@@ -433,7 +449,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
     setErrorStatus(0);
     try {
       const response = await fetch(`/api/admin/students/${encodeURIComponent(studentId)}`, { cache: "no-store" });
-      const result = await response.json();
+      const result = await readJsonResponse(response, "Student booking history");
       if (!response.ok) throw new Error(result.error || "Could not load student booking history.");
       setStudentHistoryById((history) => ({
         ...history,
@@ -452,7 +468,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
     setErrorStatus(0);
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
-      const result = await response.json();
+      const result = await readJsonResponse(response, "Sign out");
       if (!response.ok) throw new Error(result.error || "Could not sign out.");
       router.push("/login?next=%2Fdashboard");
     } catch (signOutError) {

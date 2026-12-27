@@ -99,7 +99,10 @@ export default function BookingForm({ bedSpaceId }) {
     if (cachedAvailability) {
       Promise.resolve().then(() => {
         if (!active) return;
-        applyAvailability(cachedAvailability);
+        applyAvailability({
+          ...cachedAvailability,
+          isStale: shouldRefreshRoomAvailability(cachedAvailability),
+        });
         setLoading(false);
       });
     }
