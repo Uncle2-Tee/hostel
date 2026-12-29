@@ -305,7 +305,10 @@ body:has(.booking-page) .footer { display: none; }
 .admin-sidebar .admin-sign-out-loading { cursor: default; }
 .admin-header-actions { display: flex; align-items: center; gap: 10px; }
 .admin-mobile-heading { display: none; }
-.admin-mobile-header-signout { display: none; }
+.admin-mobile-menu-toggle { display: none; }
+.admin-mobile-menu-label { display: none; }
+.admin-mobile-menu-sign-out { display: none; }
+.admin-sidebar .sidebar-nav button.admin-mobile-menu-sign-out { display: none; }
 .admin-period-picker { display: flex; align-items: center; gap: 8px; color: #697386; font-size: 11px; }
 .admin-period-picker select { min-width: 150px; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--navy); background: white; font: inherit; }
 .page-skeleton, .admin-skeleton { display: block; border-radius: 6px; background: linear-gradient(90deg, #e9edf1 25%, #f5f7f8 50%, #e9edf1 75%); background-size: 200% 100%; animation: admin-skeleton-shimmer 1.4s ease-in-out infinite; }
@@ -704,25 +707,81 @@ body:has(.booking-page) .footer { display: none; }
     display: none;
   }
   .admin-dashboard .admin-sidebar .sidebar-nav { display: none; }
-  .admin-dashboard .admin-mobile-header-signout {
+  .admin-dashboard .admin-mobile-menu-toggle {
     width: 44px;
     height: 44px;
     min-width: 44px;
     min-height: 44px;
     padding: 0;
-    border: 1px solid rgba(248,113,113,.42);
+    border: 1px solid rgba(255,255,255,.14);
     border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fecaca;
-    background: rgba(180,35,24,.14);
+    color: white;
+    background: rgba(255,255,255,.07);
     font: inherit;
     cursor: pointer;
   }
-  .admin-dashboard .admin-mobile-header-signout:hover { border-color: #ef4444; color: white; background: #b42318; }
-  .admin-dashboard .admin-mobile-header-signout:focus-visible { outline: 2px solid #fca5a5; outline-offset: 3px; }
-  .admin-dashboard .admin-mobile-header-signout:disabled { opacity: .65; cursor: wait; }
+  .admin-dashboard .admin-mobile-menu-toggle:hover { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.12); }
+  .admin-dashboard .admin-mobile-menu-toggle:focus-visible { outline: 2px solid #86efac; outline-offset: 3px; }
+  .admin-dashboard .admin-mobile-menu-toggle-loading { cursor: default; }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open {
+    position: absolute;
+    top: 68px;
+    right: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: calc(100vh - 68px);
+    overflow-y: auto;
+    padding: 14px 4% 18px;
+    background: var(--navy);
+    box-shadow: 0 12px 20px rgba(11,31,58,.16);
+  }
+  .admin-dashboard .admin-sidebar .admin-mobile-menu-label {
+    display: block;
+    grid-column: 1 / -1;
+    padding: 0 2px 2px;
+    color: #aeb9c8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open button {
+    height: 44px;
+    padding: 0 12px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open button span {
+    display: inline;
+    min-width: 0;
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open button.active::before { left: 0; }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open .admin-mobile-menu-sign-out {
+    display: flex;
+    grid-column: 2;
+    justify-self: end;
+    width: fit-content;
+    min-width: 112px;
+    height: 44px;
+    margin-top: 4px;
+    border-color: rgba(248,113,113,.42);
+    color: #fecaca;
+    background: rgba(180,35,24,.14);
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open .admin-mobile-menu-sign-out:hover {
+    border-color: #ef4444;
+    color: white;
+    background: #b42318;
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open .admin-mobile-menu-sign-out:disabled {
+    opacity: .65;
+    cursor: wait;
+  }
   .admin-dashboard .dashboard-main {
     padding: calc(84px + env(safe-area-inset-top)) 12px 40px;
   }

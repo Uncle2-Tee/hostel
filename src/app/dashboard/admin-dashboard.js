@@ -12,8 +12,10 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  Menu,
   Users,
   Wrench,
+  X,
 } from "lucide-react";
 
 const sections = [
@@ -224,6 +226,7 @@ function AdminSectionSkeleton({ section }) {
 export default function AdminDashboard({ initialData, initialError = "", initialErrorStatus = 0 }) {
   const router = useRouter();
   const [section, setSection] = useState("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [data, setData] = useState(initialData ?? null);
   const [loadedSections, setLoadedSections] = useState(() => new Set(["overview", "periods"]));
   const [openRoomIds, setOpenRoomIds] = useState(() => new Set());
@@ -314,6 +317,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   }, [selectedPeriodId, section, loadedSections]);
 
   function selectSection(id) {
+    setMobileMenuOpen(false);
     if (section === id) return;
 
     setSection(id);
@@ -463,6 +467,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
   }
 
   async function signOut() {
+    setMobileMenuOpen(false);
     setSigningOut(true);
     setError("");
     setErrorStatus(0);
@@ -488,16 +493,22 @@ export default function AdminDashboard({ initialData, initialError = "", initial
           <span className="brand-name">Tripple <span>Blessed Hostel</span></span>
       </div>
         <button
-          className="admin-mobile-header-signout"
+          className="admin-mobile-menu-toggle"
           type="button"
-          onClick={signOut}
-          disabled={signingOut}
-          aria-label={signingOut ? "Signing out" : "Sign out"}
-          title={signingOut ? "Signing out" : "Sign out"}
+          onClick={() => setMobileMenuOpen((isOpen) => !isOpen)}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="admin-dashboard-sections"
+          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          title={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
         >
-          <LogOut size={18} aria-hidden="true" />
+          {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
         </button>
-        <nav className="sidebar-nav" aria-label="Admin dashboard sections">
+        <nav
+          className={`sidebar-nav${mobileMenuOpen ? " is-open" : ""}`}
+          id="admin-dashboard-sections"
+          aria-label="Admin dashboard sections"
+        >
+          <span className="admin-mobile-menu-label">Dashboard sections</span>
           {sections.map(({ id, label, icon: Icon }) => (
             <button
               className={section === id ? "active" : ""}
@@ -511,6 +522,15 @@ export default function AdminDashboard({ initialData, initialError = "", initial
               <Icon size={18} /><span>{label}</span>
             </button>
           ))}
+          <button
+            className="admin-mobile-menu-sign-out"
+            type="button"
+            onClick={signOut}
+            disabled={signingOut}
+          >
+            <LogOut size={18} aria-hidden="true" />
+            <span>{signingOut ? "Signing out…" : "Sign out"}</span>
+          </button>
         </nav>
         <button className="admin-sign-out" type="button" onClick={signOut} disabled={signingOut}>
           <LogOut size={18} aria-hidden="true" />

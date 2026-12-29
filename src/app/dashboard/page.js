@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import AdminDashboard from "./admin-dashboard";
 import { getAdminContext } from "@/lib/admin";
 import { getAdminDashboardData } from "@/lib/admin-dashboard";
@@ -24,8 +24,8 @@ function DashboardLoading() {
             </span>
           ))}
         </nav>
-        <div className="admin-mobile-header-signout admin-mobile-header-signout-loading" aria-hidden="true">
-          <LogOut size={18} aria-hidden="true" />
+        <div className="admin-mobile-menu-toggle admin-mobile-menu-toggle-loading" aria-hidden="true">
+          <Menu size={20} aria-hidden="true" />
         </div>
         <span className="admin-sign-out admin-sign-out-loading">
           <LogOut size={18} aria-hidden="true" />
