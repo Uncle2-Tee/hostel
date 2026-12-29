@@ -761,6 +761,24 @@ body:has(.booking-page) .footer { display: none; }
     justify-content: flex-start;
     text-align: left;
   }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open > button:not(.admin-mobile-menu-sign-out) {
+    border-color: transparent;
+    border-radius: 0;
+    color: #d0d7e2;
+    background: transparent;
+    box-shadow: none;
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open > button:not(.admin-mobile-menu-sign-out):hover {
+    border-color: transparent;
+    color: white;
+    background: transparent;
+    transform: none;
+  }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open > button.active:not(.admin-mobile-menu-sign-out) {
+    color: #86efac;
+    background: transparent;
+    box-shadow: none;
+  }
   .admin-dashboard .admin-sidebar .sidebar-nav.is-open button span {
     display: inline;
     min-width: 0;
