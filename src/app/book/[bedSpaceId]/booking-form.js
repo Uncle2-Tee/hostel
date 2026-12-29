@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
+import RoomPhotoGallery from "@/components/room-photo-gallery";
 import {
   findRoomBedSpace,
   fetchRoomAvailability,
@@ -13,9 +13,6 @@ import {
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
 } from "@/lib/room-availability";
-
-const fallbackRoomImage =
-  "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
 
 function formatPeriodDate(value) {
   return new Intl.DateTimeFormat("en-GH", {
@@ -207,7 +204,6 @@ export default function BookingForm({ bedSpaceId }) {
   }
 
   const { room, bedSpace } = listing;
-  const image = typeof room.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
 
   return (
     <main className="booking-page">
@@ -216,7 +212,7 @@ export default function BookingForm({ bedSpaceId }) {
         <div className="booking-layout">
           <article className="booking-room-card">
             <div className="booking-room-image">
-              <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 760px) 100vw, 50vw" />
+              <RoomPhotoGallery images={room.images} image={room.image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} />
             </div>
             <div className="booking-room-info">
               <span className={`room-status ${availabilityConfirmed ? "available" : "unavailable"}`}>

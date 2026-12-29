@@ -27,6 +27,7 @@ export function getConfiguredBedSpaceListing(requestedId) {
       hostelName: "Tripple Blessed Hostel",
       hostelLocation: "Accra",
       image: bedSpace.image,
+      images: [bedSpace.image],
     },
     bedSpace: {
       id: bedSpace.id,

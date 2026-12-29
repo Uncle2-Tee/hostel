@@ -129,7 +129,7 @@ export async function GET() {
             orderBy: { code: "asc" },
           },
           category: true,
-          images: { orderBy: { position: "asc" }, take: 1 },
+          images: { orderBy: { position: "asc" }, take: 10 },
           floor: {
             include: {
               block: {
@@ -217,6 +217,7 @@ export async function GET() {
           availableSpaces: availableBedSpaces.length,
           price: representativeBedSpace.pricePaisa / 100,
           image: room.images[0]?.url ?? "",
+          images: room.images.map((image) => image.url),
           bedSpaces: bedSpaces.map((bedSpace) => ({
             id: bedSpace.id,
             code: bedSpace.code,

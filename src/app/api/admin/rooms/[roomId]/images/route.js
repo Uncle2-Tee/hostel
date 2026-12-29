@@ -75,6 +75,34 @@ function getStorageConfig() {
   };
 }
 
+function getStorageObjectPath(imageUrl, storage, organizationId, roomId) {
+  try {
+    const url = new URL(imageUrl);
+    const objectPrefix = `/storage/v1/object/public/${encodeURIComponent(storage.bucket)}/${encodeURIComponent(organizationId)}/${encodeURIComponent(roomId)}/`;
+    if (
+      url.origin !== storage.baseUrl ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !url.pathname.startsWith(objectPrefix)
+    ) {
+      return null;
+    }
+
+    const encodedFilename = url.pathname.slice(objectPrefix.length);
+    if (encodedFilename.includes("/")) return null;
+    const filename = decodeURIComponent(encodedFilename);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp)$/i.test(filename)) {
+      return null;
+    }
+
+    return `${organizationId}/${roomId}/${filename}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request, context) {
   if (!isSameOrigin(request)) return responseError(403, "Request origin is not allowed.");
   if (!process.env.DATABASE_URL) return responseError(503, "Room image uploads require a configured database.");
@@ -233,5 +261,120 @@ export async function POST(request, context) {
   } catch (error) {
     console.error("Room photo upload failed:", error);
     return responseError(503, "Could not upload the room photo.");
+  }
+}
+
+export async function DELETE(request, context) {
+  if (!isSameOrigin(request)) return responseError(403, "Request origin is not allowed.");
+  if (!process.env.DATABASE_URL) return responseError(503, "Room image removal requires a configured database.");
+
+  try {
+    const admin = await getAdminContext();
+    if (!admin.user) return responseError(401, "Sign in to manage room photos.");
+    if (!admin.organizationId) return responseError(403, "You do not have administrator access.");
+
+    const { roomId } = await context.params;
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(roomId)) return responseError(400, "Choose a valid room.");
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return responseError(400, "Choose a valid room photo.");
+    }
+    if (typeof body?.imageId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(body.imageId)) {
+      return responseError(400, "Choose a valid room photo.");
+    }
+
+    let storage;
+    try {
+      storage = getStorageConfig();
+    } catch (error) {
+      console.error("Room image storage configuration is invalid:", error.message);
+      return responseError(503, "Room image storage configuration is invalid.");
+    }
+    if (!storage) {
+      return responseError(
+        503,
+        "Room photo storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
+      );
+    }
+
+    const image = await prisma.roomImage.findFirst({
+      where: {
+        id: body.imageId,
+        roomId,
+        room: { floor: { block: { hostel: { organizationId: admin.organizationId } } } },
+      },
+      select: { id: true, url: true },
+    });
+    if (!image) return responseError(404, "Room photo not found.");
+
+    const objectPath = getStorageObjectPath(image.url, storage, admin.organizationId, roomId);
+    if (!objectPath) {
+      return responseError(409, "This room photo cannot be safely removed from storage.");
+    }
+
+    const storageUrl = `${storage.baseUrl}/storage/v1/object/${encodeURIComponent(storage.bucket)}`;
+    const storageHeaders = {
+      apikey: storage.serviceRoleKey,
+      Authorization: `Bearer ${storage.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    };
+    const removal = await fetch(storageUrl, {
+      method: "DELETE",
+      headers: storageHeaders,
+      body: JSON.stringify({ prefixes: [objectPath] }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!removal.ok) {
+      const removalError = await removal.text();
+      console.error("Supabase room photo removal failed:", {
+        status: removal.status,
+        response: removalError.slice(0, 500),
+      });
+
+      if (isMissingStorageBucket(removal.status, removalError)) {
+        return responseError(502, `Supabase Storage bucket "${storage.bucket}" was not found.`);
+      }
+      if (removal.status === 401 || removal.status === 403) {
+        return responseError(
+          502,
+          "Supabase Storage rejected the server credentials. Check that SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY belong to the same project."
+        );
+      }
+      return responseError(502, `Supabase Storage could not remove the photo (HTTP ${removal.status}). Check the server logs.`);
+    }
+
+    const deleted = await prisma.$transaction(async (transaction) => {
+      const currentImage = await transaction.roomImage.findFirst({
+        where: {
+          id: image.id,
+          roomId,
+          url: image.url,
+          room: { floor: { block: { hostel: { organizationId: admin.organizationId } } } },
+        },
+        select: { id: true },
+      });
+      if (!currentImage) return false;
+
+      await transaction.roomImage.delete({ where: { id: currentImage.id } });
+      await transaction.auditLog.create({
+        data: {
+          actorId: admin.user.id,
+          action: "ROOM_IMAGE_DELETED",
+          entityType: "RoomImage",
+          entityId: currentImage.id,
+          metadata: { roomId },
+        },
+      });
+      return true;
+    });
+
+    if (!deleted) return responseError(409, "This room photo changed while it was being removed. Refresh and try again.");
+    return NextResponse.json({ message: "Room photo removed." });
+  } catch (error) {
+    console.error("Room photo removal failed:", error);
+    return responseError(503, "Could not remove the room photo.");
   }
 }

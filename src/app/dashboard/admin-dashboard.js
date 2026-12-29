@@ -13,6 +13,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Trash2,
+  Upload,
   Users,
   Wrench,
   X,
@@ -439,6 +441,29 @@ export default function AdminDashboard({ initialData, initialError = "", initial
     }
   }
 
+  async function deleteRoomImage(roomId, imageId) {
+    const actionKey = `${roomId}:image`;
+    setBusyAction(actionKey);
+    setError("");
+    setErrorStatus(0);
+    setNotice("");
+    try {
+      const response = await fetch(`/api/admin/rooms/${encodeURIComponent(roomId)}/images`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageId }),
+      });
+      const result = await readJsonResponse(response, "Room photo removal");
+      if (!response.ok) throw new Error(result.error || "Could not remove the room photo.");
+      setNotice(result.message);
+      void loadDashboard(selectedPeriodId, "rooms", true);
+    } catch (deleteError) {
+      setError(deleteError.message);
+    } finally {
+      setBusyAction("");
+    }
+  }
+
   async function toggleBookingHistory(studentId) {
     if (historyStudentId === studentId) {
       setHistoryStudentId("");
@@ -835,14 +860,26 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                             {room.images.length ? (
                               <div className="admin-room-image-grid">
                                 {room.images.map((image, index) => (
-                                  <Image
-                                    key={image.id}
-                                    src={image.url}
-                                    alt={`Room ${room.number}, photo ${index + 1}`}
-                                    width={180}
-                                    height={120}
-                                    sizes="(max-width: 620px) 40vw, 180px"
-                                  />
+                                  <div className="admin-room-image-item" key={image.id}>
+                                    <Image
+                                      src={image.url}
+                                      alt={`Room ${room.number}, photo ${index + 1}`}
+                                      width={180}
+                                      height={120}
+                                      sizes="(max-width: 620px) 40vw, 180px"
+                                    />
+                                    <button
+                                      className="admin-room-image-delete"
+                                      type="button"
+                                      title="Remove photo"
+                                      aria-label={`Remove photo ${index + 1} from room ${room.number}`}
+                                      aria-busy={busyAction === `${room.id}:image`}
+                                      disabled={busyAction === `${room.id}:image`}
+                                      onClick={() => deleteRoomImage(room.id, image.id)}
+                                    >
+                                      <Trash2 size={16} aria-hidden="true" />
+                                    </button>
+                                  </div>
                                 ))}
                               </div>
                             ) : <p className="admin-room-photo-empty">No photos uploaded yet.</p>}
@@ -859,12 +896,13 @@ export default function AdminDashboard({ initialData, initialError = "", initial
                                   />
                                 </label>
                                 <button
-                                  className="btn btn-ghost"
+                                  className="btn btn-primary admin-room-upload-button"
                                   type="submit"
                                   aria-busy={busyAction === `${room.id}:image`}
                                   disabled={busyAction === `${room.id}:image`}
                                 >
-                                  {busyAction === `${room.id}:image` ? "Uploading…" : "Upload photo"}
+                                  <Upload size={15} aria-hidden="true" />
+                                  <span>{busyAction === `${room.id}:image` ? "Uploading…" : "Upload"}</span>
                                 </button>
                                 <small>JPEG, PNG, or WebP · up to 4 MB</small>
                               </form>

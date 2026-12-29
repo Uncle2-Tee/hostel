@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BookingPageSkeleton } from "@/components/page-skeletons";
+import RoomPhotoGallery from "@/components/room-photo-gallery";
 import { DIRECT_CHECKOUT_HOLD_MINUTES } from "@/lib/payment-constants";
 import {
   findRoomBedSpace,
@@ -14,9 +14,6 @@ import {
   getCachedRoomAvailability,
   shouldRefreshRoomAvailability,
 } from "@/lib/room-availability";
-
-const fallbackRoomImage =
-  "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=85";
 
 function paymentStatusUrl(result, reference) {
   const params = new URLSearchParams({ result, reference });
@@ -245,8 +242,6 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
   }
 
   const reservationNotOwned = bedSpace?.status === "reserved" && !hasActiveBooking;
-  const image =
-    typeof room?.image === "string" && room.image.trim() ? room.image : fallbackRoomImage;
   const paymentEmailField = (
     <label>
       Email address for Paystack receipt
@@ -298,7 +293,7 @@ export default function PaymentPage({ bedSpaceId, bookingReference = "" }) {
         <div className="booking-layout">
           <article className="booking-room-card">
             <div className="booking-room-image">
-              <Image src={image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} fill sizes="(max-width: 700px) 100vw, 300px" loading="eager" />
+              <RoomPhotoGallery images={room.images} image={room.image} alt={`Room ${room.roomNumber} at ${room.hostelName}`} />
             </div>
             <div className="booking-room-info">
               <span className={`room-status ${availabilityConfirmed ? bedSpace.status : "unavailable"}`}>
