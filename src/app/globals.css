@@ -733,7 +733,9 @@ body:has(.booking-page) .footer { display: none; }
     left: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-rows: auto repeat(4, 44px);
+    grid-auto-flow: column;
+    gap: 4px;
     max-height: calc(100vh - 68px);
     overflow-y: auto;
     padding: 14px 4% 18px;
@@ -743,6 +745,7 @@ body:has(.booking-page) .footer { display: none; }
   .admin-dashboard .admin-sidebar .admin-mobile-menu-label {
     display: block;
     grid-column: 1 / -1;
+    grid-row: 1;
     padding: 0 2px 2px;
     color: #aeb9c8;
     font-size: 11px;
@@ -752,18 +755,24 @@ body:has(.booking-page) .footer { display: none; }
   }
   .admin-dashboard .admin-sidebar .sidebar-nav.is-open button {
     height: 44px;
-    padding: 0 12px;
+    padding: 0 16px;
     gap: 8px;
     font-size: 12px;
+    justify-content: flex-start;
+    text-align: left;
   }
   .admin-dashboard .admin-sidebar .sidebar-nav.is-open button span {
     display: inline;
     min-width: 0;
   }
+  .admin-dashboard .admin-sidebar .sidebar-nav.is-open > button:not(.admin-mobile-menu-sign-out) > svg {
+    display: none;
+  }
   .admin-dashboard .admin-sidebar .sidebar-nav.is-open button.active::before { left: 0; }
   .admin-dashboard .admin-sidebar .sidebar-nav.is-open .admin-mobile-menu-sign-out {
     display: flex;
     grid-column: 2;
+    grid-row: 5;
     justify-self: end;
     width: fit-content;
     min-width: 112px;
@@ -905,6 +914,14 @@ body:has(.booking-page) .footer { display: none; }
   .admin-dashboard .admin-period-action,
   .admin-dashboard .admin-link-button {
     min-height: 44px;
+  }
+  .admin-dashboard .admin-period-section .admin-table td[data-label="Actions"] {
+    grid-column: 1 / -1;
+  }
+  .admin-dashboard .admin-period-section .admin-period-actions {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: nowrap;
   }
   .admin-dashboard .admin-table-detail {
     max-width: 100%;

@@ -1152,7 +1152,7 @@ export default function AdminDashboard({ initialData, initialError = "", initial
             )}
 
             {section === "periods" && (
-              <section className="panel admin-section">
+              <section className="panel admin-section admin-period-section">
                 <div className="admin-section-heading">
                   <div><h2>Accommodation periods</h2><p>Only one period can be active at a time.</p></div>
                 </div>
